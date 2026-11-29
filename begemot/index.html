@@ -38,6 +38,9 @@ h1 span{color:var(--acc)}
 /* stage: case visual / video */
 .stage{position:relative;border-radius:22px;overflow:hidden;background:radial-gradient(120% 90% at 50% 10%,#2c2840 0%,#191823 70%);border:1px solid var(--line);aspect-ratio:4/3;max-width:100%}
 .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.edit-btn{display:block;width:100%;margin-top:12px;padding:15px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--fg);font:inherit;font-weight:700;font-size:16px;cursor:pointer;text-align:center}
+.edit-btn[aria-expanded="true"]{background:transparent;color:var(--mut);font-weight:600}
+#cfg{margin-top:14px}
 .stage svg{position:absolute;inset:0;width:100%;height:100%}
 .stage .cap{position:absolute;left:12px;bottom:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}
 .stage .cap b{font-family:var(--fd);font-size:15px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:10px;backdrop-filter:blur(6px)}
@@ -212,10 +215,13 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
   </section>
 
   <section id="build">
-    <h2>Собери свой Бегамот</h2>
-    <p class="lead">Ничего не меняешь — получаешь стандартную комплектацию. Цена пересчитывается сразу.</p>
-    <div id="groups"></div>
-    <button class="reset" id="reset" type="button">Вернуть стандартную комплектацию</button>
+    <h2>Комплектация</h2>
+    <p class="lead">Стандартная комплектация уже подобрана — менять ничего не нужно. Хочешь мощнее или дешевле — нажми «Изменить».</p>
+    <button class="edit-btn" id="editBtn" type="button" aria-expanded="false" aria-controls="cfg">⚙️ Изменить комплектацию</button>
+    <div id="cfg" hidden>
+      <div id="groups"></div>
+      <button class="reset" id="reset" type="button">Вернуть стандартную комплектацию</button>
+    </div>
   </section>
 
   <section>
@@ -444,5 +450,8 @@ document.addEventListener('click',function(e){var a=e.target.closest('[data-wa],
   if(a.id==='kaspi')fbq('trackCustom','KaspiClick');else fbq('track',a.hasAttribute('data-wa')?'Lead':'Contact',{content_name:'Бегамот',currency:'KZT',value:total(),source:SRC})});
 render();tick();
 </script>
+<script>(function(){var b=document.getElementById('editBtn'),c=document.getElementById('cfg');if(!b||!c)return;
+b.addEventListener('click',function(){var open=c.hidden;c.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');b.textContent=open?'Свернуть настройки':'⚙️ Изменить комплектацию';if(open)c.scrollIntoView({behavior:'smooth',block:'start'})});
+try{if(typeof isStd==='function'&&!isStd()){c.hidden=false;b.setAttribute('aria-expanded','true');b.textContent='Свернуть настройки'}}catch(e){}})();</script>
 </body>
 </html>
