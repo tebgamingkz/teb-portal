@@ -143,6 +143,14 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .small{font-size:13px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+/* «Ещё» на телефоне: плитки разделов */
+.list:has(>.row[data-act="tab"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:none;border:0;overflow:visible}
+.list>.row[data-act="tab"]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 6px;min-height:84px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:center;position:relative;cursor:pointer}
+.list>.row[data-act="tab"]>.ico{width:26px;height:26px;flex:none}
+.list>.row[data-act="tab"] .main{flex:none;min-width:0}
+.list>.row[data-act="tab"] .t1{font-size:13px;font-weight:700;line-height:1.2}
+.list>.row[data-act="tab"] .pill{position:absolute;top:6px;right:6px}
+.list>.row[data-act="tab"][aria-current="true"]{border-color:var(--accent)}
 .row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;cursor:pointer}
 .row:first-child{border-top:0}
 .row:hover{background:var(--surface2)}
@@ -644,7 +652,7 @@ const TAB_T={dash:'Сводка',orders:'Заказы',pre:'Предзаказы
 const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь рейса',notes:'Путевой лист',calc:'Тариф',mchat:'Рация менеджеров',pay:'Рейсовые',bpay:'Рейсовые',build:'Погрузка',inc:'ДТП и поломки',chat:'Рация CB',courier:'Рейсы',stock:'Терминал',money:'Касса',team:'Автоколонна',sched:'Смены'};
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
- admin:['dash','orders','pre','notes','calc','mchat','build','inc','chat','courier','stock','money','team'],
+ admin:['dash','orders','pre','notes','stock','build','money','team','calc','mchat','inc','chat','courier'],
  manager:['notes','orders','pre','calc','mchat','pay','build','inc','stock','sched'],
  builder:['build','bpay','inc','stock','sched'],
  courier:['courier','sched']};
