@@ -668,7 +668,7 @@ var items=[].slice.call(document.querySelectorAll('.it'));
 var INST_TO=new Date('2026-12-02T23:59:59+05:00');
 var dl=Math.ceil((INST_TO-new Date())/864e5),dw=dl%10===1&&dl%100!==11?'день':(dl%10>=2&&dl%10<=4&&(dl%100<10||dl%100>=20))?'дня':'дней';
 $('pMo').innerHTML=new Date()<=INST_TO?'или ≈ 33 710 ₸/мес<span>это ≈ 1 120 ₸ в день · 0 ₸ сейчас</span><em class="dl">Рассрочка 0-0-24: осталось '+dl+' '+dw+', до 2 декабря</em>':'наличные, перевод или Kaspi<span>Гарантия 12 месяцев · проверка при получении</span>';
-function slide(row,p){var a=row.firstElementChild,b=row.lastElementChild,s=VW/2-(a.offsetLeft+a.offsetWidth/2),e=VW/2-(b.offsetLeft+b.offsetWidth/2);row.style.transform='translate3d('+(s+(e-s)*p)+'px,0,0)'}
+function slide(row,p){var a=row.firstElementChild,b=row.lastElementChild,s=VW/2-(a.offsetLeft+a.offsetWidth/2),e=VW/2-(b.offsetLeft+b.offsetWidth/2);p=seg(p,.08,.92);row.style.transform='translate3d('+(s+(e-s)*p)+'px,0,0)'}
 function prog(el){var r=el.getBoundingClientRect();return cl(-r.top/(r.height-VH))}
 var last=-1;
 function frame(){
