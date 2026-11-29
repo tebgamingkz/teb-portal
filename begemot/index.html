@@ -240,12 +240,12 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
 
   <section id="order">
     <div class="sum">
-      <div class="row"><span class="l">Наличными / переводом</span><span class="big" id="sumCash">685 000 ₸</span></div>
+      <div class="row"><span class="l">Наличные, перевод, Kaspi удалённо</span><span class="big" id="sumCash">685 000 ₸</span></div>
       <div class="row" style="margin-top:10px"><span class="l">Рассрочка Kaspi 0-0-24</span><span class="big" id="sumKaspi" style="font-size:22px">809 000 ₸</span></div>
       <div class="row" style="margin-top:2px"><span class="l" style="text-transform:none;letter-spacing:0;font-weight:600">0 ₸ сейчас · 24 месяца</span><span class="mo" id="sumMo">≈ 33 710 ₸/мес</span></div>
       <div class="mini">
         <div><label for="city">Город</label><select id="city"><option>Алматы</option><option>Астана</option><option>Шымкент</option><option>Караганда</option><option>Другой город</option></select></div>
-        <div><label for="pay">Оплата</label><select id="pay"><option value="cash">Наличные / перевод</option><option value="kaspi">Рассрочка Kaspi</option></select></div>
+        <div><label for="pay">Оплата</label><select id="pay"><option value="cash">Наличные</option><option value="remote">Перевод / Kaspi удалённо — та же цена</option><option value="kaspi">Рассрочка Kaspi 0-0-24</option></select></div>
       </div>
       <div id="giftBox" hidden>
         <div class="gift"><label><input type="radio" name="gift" value="Wi-Fi адаптер" checked>🎁 Wi-Fi адаптер</label><label><input type="radio" name="gift" value="кабель для интернета">🎁 Кабель LAN</label></div>
@@ -369,7 +369,7 @@ function renderFps(){var g=opt(GROUPS[1],S.gpu),c=opt(GROUPS[2],S.cpu);var cf=g.
   document.getElementById('fps').innerHTML=rows.map(function(r){return '<div class="fr"><b>'+r[0]+'</b><div class="bar"><i style="width:'+Math.max(6,r[1]/Math.max(mx,1)*100)+'%"></i></div><span>'+r[1]+'</span></div>'}).join('')}
 function renderFit(){var g=S.gpu;var t;
   if(g==='5050')t=[['CS2, Valorant, Dota 2','200+ FPS в соревновательных играх — монитор 200–320 Гц раскрывается.'],['Учёба и работа','Офис, браузер, монтаж простых роликов.'],['Если бюджет важнее графики','Тяжёлые новинки — на средних настройках.']];
-  else if(g==='5060')t=[['Киберспорт на 240–320 Гц','CS2, Valorant, Dota 2 — FPS выше герцовки монитора.'],['Все популярные игры','Fortnite, PUBG, GTA V, Warzone — высокие настройки, стабильно.'],['Первый серьёзный игровой ПК','Лучшая цена за FPS: с запасом на ближайшие годы.']];
+  else if(g==='5060')t=[['🎯 Играешь в CS2','Хочешь апнуть 10-й лвл на FACEIT: монитор 320 Гц и 300+ FPS — всё, чтобы спокойно расти.'],['🤝 Не разбираешься в ПК','Хочешь взять всё новое, чтобы всё тянуло и не париться. Мы уже подобрали, собрали и проверили.'],['🔧 Планируешь апгрейд','Идеальная база: потом можно добавить память, поставить видеокарту мощнее и другие детали — всё с запасом.']];
   else if(g==='5060ti')t=[['Новинки на высоких','Cyberpunk, Warzone, новые AAA — плавно в Full HD.'],['Стрим и запись','Хватит и на игру, и на OBS.'],['Самый выгодный апгрейд','≈ +20% FPS в тяжёлых играх за 50 000 ₸.']];
   else if(g==='5060ti16')t=[['Новинки на высоких','Cyberpunk, Warzone, новые AAA — плавно в Full HD.'],['Стрим и запись','Хватит и на игру, и на OBS.'],['Запас на будущее','16 ГБ видеопамяти — для тяжёлых текстур следующих лет.']];
   else t=[['Ультра-настройки и 2K','Новые игры на максимуме, мониторы 1440p.'],['Стрим, монтаж, 3D','Рендер и стрим без компромиссов.'],['Надолго','Топ-уровень на много лет вперёд.']];
@@ -408,7 +408,7 @@ function waText(plain){if(plain)return 'Здравствуйте! У меня в
   if(isStd())L.push('• Цвет корпуса: '+(S.color==='white'?'белый':'чёрный'));
   L.push('','💰 Итого: '+nf(t)+' ₸ наличными'+(pay==='kaspi'?' / рассрочка Kaspi 0-0-24 '+(isStd()?'':'≈ ')+nf(Math.round(t*KASPI_K/1000)*1000)+' ₸ (≈ '+nf(Math.round(Math.round(t*KASPI_K/1000)*1000/24/10)*10)+' ₸/мес)':''));
   if(giftOn())L.push('🎁 Подарок: '+(document.querySelector('input[name=gift]:checked')||{}).value+' (заказ за 10 минут)');
-  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi':'наличные / перевод'));
+  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi':(pay==='remote'?'перевод / Kaspi удалённо (без рассрочки)':'наличные')));
   return L.join('\n')}
 function renderTotals(){var t=total(),kp=Math.round(t*KASPI_K/1000)*1000,mo=Math.round(kp/24/10)*10,ap=isStd()?'':'≈ ';
   document.getElementById('sumCash').textContent=nf(t)+' ₸';document.getElementById('sumKaspi').textContent=ap+nf(kp)+' ₸';document.getElementById('sumMo').textContent='≈ '+nf(mo)+' ₸/мес';
