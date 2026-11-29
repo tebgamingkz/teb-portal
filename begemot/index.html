@@ -438,10 +438,10 @@ var wasOn=null;function tick(){var on=giftOn(),t=mmss(giftLeft());
 document.querySelectorAll('input[name=gift]').forEach(function(r){r.addEventListener('change',renderTotals)});
 setInterval(tick,1000);
 /* рассрочка: окна акции Kaspi 0-0-24 (меняй даты здесь) */
-var INST_FROM=new Date('2026-11-26T00:00:00+05:00'),INST_TO=new Date('2026-12-07T23:59:59+05:00');
+var INST_FROM=new Date('2026-11-26T00:00:00+05:00'),INST_TO=new Date('2026-12-02T23:59:59+05:00');
 (function(){var n=new Date(),el=document.getElementById('instLine');
-  if(n<INST_FROM){el.textContent='Рассрочка Kaspi 0-0-24: с 26 ноября по 7 декабря';el.hidden=false}
-  else if(n<=INST_TO){var d=Math.ceil((INST_TO-n)/864e5);el.textContent='Рассрочка Kaspi 0-0-24 — ещё '+d+' '+(d%10===1&&d%100!==11?'день':(d%10>=2&&d%10<=4&&(d%100<10||d%100>=20))?'дня':'дней')+', до 7 декабря';el.hidden=false}})();
+  if(n<INST_FROM){el.textContent='Рассрочка Kaspi 0-0-24: с 26 ноября по 2 декабря';el.hidden=false}
+  else if(n<=INST_TO){var d=Math.ceil((INST_TO-n)/864e5);el.textContent='Рассрочка Kaspi 0-0-24 — ещё '+d+' '+(d%10===1&&d%100!==11?'день':(d%10>=2&&d%10<=4&&(d%100<10||d%100>=20))?'дня':'дней')+', до 2 декабря';el.hidden=false}})();
 /* пиксель: нажатие «Заказать» = заявка */
 document.addEventListener('click',function(e){var a=e.target.closest('[data-wa],[data-wa-plain],#kaspi');if(!a||!window.fbq)return;
   if(a.id==='kaspi')fbq('trackCustom','KaspiClick');else fbq('track',a.hasAttribute('data-wa')?'Lead':'Contact',{content_name:'Бегамот',currency:'KZT',value:total(),source:SRC})});
