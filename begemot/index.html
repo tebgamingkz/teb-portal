@@ -245,7 +245,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
       <div class="row" style="margin-top:2px"><span class="l" style="text-transform:none;letter-spacing:0;font-weight:600">0 ₸ сейчас · 24 месяца</span><span class="mo" id="sumMo">≈ 33 710 ₸/мес</span></div>
       <div class="mini">
         <div><label for="city">Город</label><select id="city"><option>Алматы</option><option>Астана</option><option>Шымкент</option><option>Караганда</option><option>Другой город</option></select></div>
-        <div><label for="pay">Оплата</label><select id="pay"><option value="cash">Наличные</option><option value="remote">Перевод / Kaspi удалённо — та же цена</option><option value="kaspi">Рассрочка Kaspi 0-0-24</option></select></div>
+        <div><label for="pay">Оплата</label><select id="pay"><option value="kaspi">Рассрочка Kaspi 0-0-24</option><option value="cash">Без рассрочки</option></select></div>
       </div>
       <div id="giftBox" hidden>
         <div class="gift"><label><input type="radio" name="gift" value="Wi-Fi адаптер" checked>🎁 Wi-Fi адаптер</label><label><input type="radio" name="gift" value="кабель для интернета">🎁 Кабель LAN</label></div>
@@ -408,7 +408,7 @@ function waText(plain){if(plain)return 'Здравствуйте! У меня в
   if(isStd())L.push('• Цвет корпуса: '+(S.color==='white'?'белый':'чёрный'));
   L.push('','💰 Итого: '+nf(t)+' ₸ наличными'+(pay==='kaspi'?' / рассрочка Kaspi 0-0-24 '+(isStd()?'':'≈ ')+nf(Math.round(t*KASPI_K/1000)*1000)+' ₸ (≈ '+nf(Math.round(Math.round(t*KASPI_K/1000)*1000/24/10)*10)+' ₸/мес)':''));
   if(giftOn())L.push('🎁 Подарок: '+(document.querySelector('input[name=gift]:checked')||{}).value+' (заказ за 10 минут)');
-  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi':(pay==='remote'?'перевод / Kaspi удалённо (без рассрочки)':'наличные')));
+  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi 0-0-24':'без рассрочки (наличные / перевод / Kaspi удалённо)'));
   return L.join('\n')}
 function renderTotals(){var t=total(),kp=Math.round(t*KASPI_K/1000)*1000,mo=Math.round(kp/24/10)*10,ap=isStd()?'':'≈ ';
   document.getElementById('sumCash').textContent=nf(t)+' ₸';document.getElementById('sumKaspi').textContent=ap+nf(kp)+' ₸';document.getElementById('sumMo').textContent='≈ '+nf(mo)+' ₸/мес';
