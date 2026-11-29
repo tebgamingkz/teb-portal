@@ -184,20 +184,22 @@ html,body{overflow-x:clip}
 #hHint{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));text-align:center;color:#bdb5cc;font-size:13px;font-weight:700;z-index:3;animation:up .8s 1.6s backwards}
 #hHint b{display:block;font-size:20px;animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(6px)}}
-/* REVIEWS */
-#revs{padding:70px 0 30px}
+/* REVIEWS — pinned horizontal like FPS */
+#revs{height:520vh;height:520svh}
+#revs .pin{display:flex;flex-direction:column;justify-content:center;padding-top:50px}
+#revs .hd{padding:0 20px;margin-bottom:20px}
 #revs .k{font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
-#revs h2{font-size:clamp(26px,7.5vw,42px);font-weight:800;margin:6px 0 18px}
-.rrow{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 18px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.rrow::-webkit-scrollbar{display:none}
-.rc{flex:none;width:min(82vw,380px);margin:0;scroll-snap-align:center;background:linear-gradient(160deg,#2a2638,#1b1a25);border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;display:flex;flex-direction:column;transition:transform .4s,opacity .4s}
-.rc .st{color:#ffb547;letter-spacing:2px;font-size:17px}
-.rc blockquote{margin:10px 0 14px;font-size:15.5px;line-height:1.5;flex:1}
-.rc figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+#revs h2{font-size:clamp(26px,7.5vw,42px);font-weight:800;margin:6px 0 0}
+.rrow{display:flex;gap:14px;padding:0 20px;will-change:transform;align-items:stretch}
+.rc{flex:none;width:min(80vw,400px);height:min(52vh,420px);margin:0;background:linear-gradient(160deg,#2c2740,#1b1a25);border:1px solid var(--line);border-radius:26px;padding:22px 20px 18px;display:flex;flex-direction:column;text-decoration:none}
+.rc .st{color:#ffb547;letter-spacing:3px;font-size:20px}
+.rc blockquote{margin:12px 0 14px;font-size:clamp(15px,4.1vw,18px);line-height:1.42;font-weight:600;flex:1;overflow:hidden}
+.rc blockquote::before{content:"“";display:block;font-family:var(--fd);font-size:44px;line-height:.55;color:var(--acc);margin-bottom:4px}
+.rc figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.rc figcaption b{font-size:16px}
 .rc figcaption span{color:var(--mut);font-size:12.5px;font-weight:600}
-.rdots{display:flex;justify-content:center;gap:6px;margin-top:12px}
-.rdots i{width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);transition:width .3s,background .3s}
-.rdots i.on{width:22px;background:var(--acc)}
+.rc-all{justify-content:center;align-items:flex-start;gap:14px;background:linear-gradient(160deg,rgba(240,195,154,.22),rgba(255,157,92,.08))}
+.rc-all b{font-family:var(--fd);font-size:28px;line-height:1.15}
 /* TOUR — camera over the photo */
 #tour{height:560vh;height:560svh;background:var(--bg)}
 #tour .pin{background:radial-gradient(120% 70% at 50% 45%,#262236 0%,var(--bg) 70%)}
@@ -267,6 +269,7 @@ html,body{overflow-x:clip}
 #pBig small{display:block;font-size:.22em;letter-spacing:.12em;color:var(--mut);font-weight:600;margin-bottom:10px}
 #pMo{margin-top:16px;font-size:clamp(18px,5vw,26px);font-weight:800;color:var(--ok);opacity:0}
 #pMo span{display:block;color:var(--mut);font-size:14px;font-weight:600;margin-top:4px}
+#pMo .dl{display:inline-block;margin-top:12px;font-style:normal;font-size:13px;font-weight:800;color:#1b1209;background:var(--acc2);padding:6px 12px;border-radius:999px}
 #pCta{margin-top:26px;width:min(100%,420px);opacity:0}
 .sticky{transform:translateY(110%);transition:transform .45s cubic-bezier(.2,.7,.2,1)}
 .sticky.on{transform:none}
@@ -343,10 +346,10 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
   </div>
 </div></div>
 
-<section id="revs"><div class="w"><div class="k">Отзывы покупателей · Kaspi.kz</div><h2>Что говорят те, кто уже играет</h2></div>
-  <div class="rrow" id="rrow"><figure class="rc"><div class="st">★★★★★</div><blockquote>Очень хороший и качественный набор. Пришло вовремя, даже согласовали время, когда удобно привезти. Коробка нам попалась сначала нерабочая, не запускался монитор — нам его без проблем поменяли. Сейчас всё работает отлично, не шумит, очень тихий. Менеджер всегда на связи, очень вежливо. Брала в подарок мужу, ему очень понравилось.</blockquote><figcaption><b>Яна</b><span>22.09.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Брали 2 таких комплекта. Для работы и игр. Тянет хорошо, не лагает, фпс стабильный. Dota 2 — 200–220 фпс на предмаксимальных настройках. Нам всё понравилось, спасибо.</blockquote><figcaption><b>Ким</b><span>23.09.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Сборка вообще огонь, просто листает всё на ультрах. Скачал тяжёлые современные игры, качество просто пушка, всё тянет, рад очень. Работает вообще бесшумно.</blockquote><figcaption><b>Тимур</b><span>31.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Компьютер за свои деньги заряженный, фпс на высоте, игры летают плавно, все комплектующие новые, доставили в целости и сохранности. Спасибо ребятам из магазина.</blockquote><figcaption><b>Иван</b><span>01.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Сам по себе комплект мне понравился. Очень классный. Очень тихий.</blockquote><figcaption><b>Дінмұхамед</b><span>26.11.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Комп супер, всё работает, не зависает. Спасибо продавцу.</blockquote><figcaption><b>Магомед</b><span>18.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Очень хорошая сборка.</blockquote><figcaption><b>Джабраил</b><span>21.09.2026 · Kaspi</span></figcaption></figure></div>
-  <div class="w"><div class="rdots" id="rdots"></div><a class="btn ghost" href="https://kaspi.kz/shop/p/teb-tebgamingbgm-chernyi-168562142/?c=750000000&m=10354006&ms=true" target="_blank" rel="noopener" style="margin-top:14px">Все отзывы на Kaspi</a></div>
-</section>
+<div class="trk" id="revs"><div class="pin">
+  <div class="hd"><div class="k">Отзывы покупателей · Kaspi.kz</div><h2>Что говорят те, кто уже играет</h2></div>
+  <div class="rrow" id="rrow"><figure class="rc"><div class="st">★★★★★</div><blockquote>Очень хороший и качественный набор. Пришло вовремя, даже согласовали удобное время. Сначала не запускался монитор — нам его без проблем поменяли. Сейчас всё работает отлично, очень тихий. Менеджер всегда на связи. Брала в подарок мужу, ему очень понравилось.</blockquote><figcaption><b>Яна</b><span>22.09.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Брали 2 таких комплекта. Для работы и игр. Тянет хорошо, не лагает, фпс стабильный. Dota 2 — 200–220 фпс на предмаксимальных настройках. Нам всё понравилось, спасибо.</blockquote><figcaption><b>Ким</b><span>23.09.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Сборка вообще огонь, просто листает всё на ультрах. Скачал тяжёлые современные игры, качество просто пушка, всё тянет, рад очень. Работает вообще бесшумно.</blockquote><figcaption><b>Тимур</b><span>31.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Компьютер за свои деньги заряженный, фпс на высоте, игры летают плавно, все комплектующие новые, доставили в целости и сохранности. Спасибо ребятам из магазина.</blockquote><figcaption><b>Иван</b><span>01.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Сам по себе комплект мне понравился. Очень классный. Очень тихий.</blockquote><figcaption><b>Дінмұхамед</b><span>26.11.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Комп супер, всё работает, не зависает. Спасибо продавцу.</blockquote><figcaption><b>Магомед</b><span>18.10.2026 · Kaspi</span></figcaption></figure><figure class="rc"><div class="st">★★★★★</div><blockquote>Очень хорошая сборка.</blockquote><figcaption><b>Джабраил</b><span>21.09.2026 · Kaspi</span></figcaption></figure><a class="rc rc-all" href="https://kaspi.kz/shop/p/teb-tebgamingbgm-chernyi-168562142/?c=750000000&m=10354006&ms=true" target="_blank" rel="noopener"><div class="st">★★★★★</div><b>Все отзывы<br>на Kaspi →</b></a></div>
+</div></div>
 
 <div class="trk" id="price"><div class="pin">
   <div id="pBig"><small>ВЕСЬ КОМПЛЕКТ</small>685 000 ₸</div>
@@ -663,7 +666,9 @@ function base(){return Math.min(VW,VH*1.15)}
 var items=[].slice.call(document.querySelectorAll('.it'));
 /* ---------- price ---------- */
 var INST_TO=new Date('2026-12-02T23:59:59+05:00');
-$('pMo').innerHTML=new Date()<=INST_TO?'или ≈ 33 710 ₸/мес<span>Рассрочка Kaspi 0-0-24 · 0 ₸ сейчас · до 2 декабря</span>':'наличные, перевод или Kaspi<span>Гарантия 12 месяцев · проверка при получении</span>';
+var dl=Math.ceil((INST_TO-new Date())/864e5),dw=dl%10===1&&dl%100!==11?'день':(dl%10>=2&&dl%10<=4&&(dl%100<10||dl%100>=20))?'дня':'дней';
+$('pMo').innerHTML=new Date()<=INST_TO?'или ≈ 33 710 ₸/мес<span>это ≈ 1 120 ₸ в день · 0 ₸ сейчас</span><em class="dl">Рассрочка 0-0-24: осталось '+dl+' '+dw+', до 2 декабря</em>':'наличные, перевод или Kaspi<span>Гарантия 12 месяцев · проверка при получении</span>';
+function slide(row,p){var a=row.firstElementChild,b=row.lastElementChild,s=VW/2-(a.offsetLeft+a.offsetWidth/2),e=VW/2-(b.offsetLeft+b.offsetWidth/2);row.style.transform='translate3d('+(s+(e-s)*p)+'px,0,0)'}
 function prog(el){var r=el.getBoundingClientRect();return cl(-r.top/(r.height-VH))}
 var last=-1;
 function frame(){
@@ -697,10 +702,13 @@ function frame(){
   }
   /* fps row */
   var fr=$('fpsT').getBoundingClientRect();
-  if(fr.top<VH&&fr.bottom>0){var fp=prog($('fpsT')),row=$('row'),over=row.scrollWidth-VW;
-    row.style.transform='translate3d('+(-fp*over)+'px,0,0)';
+  if(fr.top<VH&&fr.bottom>0){var fp=prog($('fpsT'));slide($('row'),fp);
     cards.forEach(function(c){var r=c.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-VW/2)/VW,f=ease(1-d*1.5),v=c.querySelector('.fv');
       v.textContent=Math.round(+v.dataset.t*f/5)*5;c.querySelector('.mt i').style.setProperty('--f',f.toFixed(3));c.style.transform='scale('+(.9+.1*f)+')';c.style.opacity=.45+.55*f})}
+  /* reviews row */
+  var rv=$('revs').getBoundingClientRect();
+  if(rv.top<VH&&rv.bottom>0){var rp=prog($('revs'));slide($('rrow'),rp);
+    rcs.forEach(function(c){var r=c.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-VW/2)/VW,f=ease(1-d*1.4);c.style.transform='scale('+(.9+.1*f)+') rotate('+((r.left+r.width/2-VW/2)/VW*-4).toFixed(2)+'deg)';c.style.opacity=.4+.6*f})}
   /* box */
   var br=$('box').getBoundingClientRect();
   if(br.top<VH&&br.bottom>0){var bp=prog($('box'));
@@ -727,14 +735,7 @@ function drawHz(ts){cvs.forEach(function(c){var g=c.getContext('2d'),W=c.width,H
   if(running)requestAnimationFrame(drawHz)}
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.target.id==='hz'){var was=running;running=e.isIntersecting&&!RM;if(running&&!was){sizeC();requestAnimationFrame(drawHz)}if(RM&&e.isIntersecting){sizeC();drawHz(700)}}})},{threshold:0});
 io.observe($('hz'));addEventListener('resize',sizeC);
-/* ---------- reviews dots + autoplay ---------- */
-var rr=$('rrow'),rcs=[].slice.call(rr.children),rd=$('rdots');rd.innerHTML=rcs.map(function(){return '<i></i>'}).join('');var rdi=[].slice.call(rd.children);
-function rAct(){var c=rr.scrollLeft+rr.clientWidth/2,best=0,bd=1e9;rcs.forEach(function(el,k){var d=Math.abs(el.offsetLeft+el.offsetWidth/2-c);if(d<bd){bd=d;best=k}});
-  rdi.forEach(function(d,k){d.classList.toggle('on',k===best)});rcs.forEach(function(el,k){el.style.opacity=k===best?1:.55;el.style.transform=k===best?'none':'scale(.95)'});return best}
-rr.addEventListener('scroll',function(){requestAnimationFrame(rAct)},{passive:true});rAct();
-var rTouched=false,rVis=false;['pointerdown','touchstart','wheel'].forEach(function(ev){rr.addEventListener(ev,function(){rTouched=true},{passive:true})});
-new IntersectionObserver(function(es){rVis=es[0].isIntersecting},{threshold:.5}).observe(rr);
-if(!RM)setInterval(function(){if(rTouched||!rVis||document.hidden)return;var n=(rAct()+1)%rcs.length,el=rcs[n];rr.scrollTo({left:el.offsetLeft-(rr.clientWidth-el.offsetWidth)/2,behavior:'smooth'})},4200);
+var rcs=[].slice.call(document.querySelectorAll('#rrow .rc'));
 /* ---------- reveal for the rest ---------- */
 document.querySelectorAll('.w section,.why>div,.value li,.fit>div,.steps li,details,.lane').forEach(function(el,k){el.classList.add('rv');el.style.setProperty('--d',((k%5)*.07)+'s')});
 var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io2.unobserve(e.target)}})},{threshold:.12});
