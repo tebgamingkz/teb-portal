@@ -143,6 +143,9 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .small{font-size:13px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.inp.sq{width:64px;min-width:64px;padding:6px 4px;text-align:center;font-weight:700;font-size:15px;-moz-appearance:textfield}
+.inp.sq::-webkit-outer-spin-button,.inp.sq::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.inp.sq.good{border-color:var(--good,#2bb673)}.inp.sq.bad{border-color:var(--bad,#e5484d)}
 /* «Ещё» на телефоне: плитки разделов */
 .list:has(>.row[data-act="tab"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:none;border:0;overflow:visible}
 .list>.row[data-act="tab"]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 6px;min-height:84px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:center;position:relative;cursor:pointer}
@@ -797,7 +800,7 @@ function schedulePaint(){if(paintQ)return;paintQ=true;requestAnimationFrame(()=>
 function preserve(root,fn){
   const a=document.activeElement;const keep={};
   root.querySelectorAll('[data-keep]').forEach(el=>{if(el.id)keep[el.id]=el.value});
-  const fid=a&&root.contains(a)&&a.id?a.id:null;let sel=null;
+  const fid=a&&root.contains(a)&&a.id?a.id:null;let sel=null;if(fid&&a.dataset&&a.dataset.keepf)keep[fid]=a.value;
   if(fid&&a.selectionStart!=null){try{sel=[a.selectionStart,a.selectionEnd]}catch(e){}}
   const sc=root.scrollTop;fn();root.scrollTop=sc;
   for(const id in keep){const el=document.getElementById(id);if(el&&root.contains(el))el.value=keep[id]}
@@ -1816,7 +1819,7 @@ VIEW.stock=()=>{
   ${cats.length?cats.map(c=>`<div class="eyebrow">${esc(c)}</div><div class="list">${list.filter(s=>(s.cat||'Прочее')===c).map(s=>{const low=+s.min>0&&+s.qty<=+s.min;
     return `<div class="row" style="cursor:default"><div class="main" ${can?`data-act="editStock" data-id="${esc(s.id)}" style="cursor:pointer"`:''}><div class="t1">${esc(s.name)}</div><div class="t2">${adm&&costOf('stock_'+s.id)?money(costOf('stock_'+s.id))+' / шт':''}${+s.min?` · мин. ${s.min}`:''}</div></div>
     ${can?`<button class="btn sm" data-act="qty" data-d="-1" data-id="${esc(s.id)}" aria-label="Минус">−</button>`:''}
-    <span class="pill ${low?'bad':+s.qty>0?'good':''} num" style="min-width:44px;justify-content:center;font-size:13px">${+s.qty||0}</span>
+    ${can?`<input class="inp num sq ${low?'bad':+s.qty>0?'good':''}" id="sq-${esc(s.id)}" data-keepf="1" data-sq="${esc(s.id)}" type="number" inputmode="numeric" min="0" step="1" value="${+s.qty||0}" aria-label="Количество ${esc(s.name)}" onfocus="this.select()" onkeydown="if(event.key==='Enter')this.blur()">`:`<span class="pill ${low?'bad':+s.qty>0?'good':''} num" style="min-width:44px;justify-content:center;font-size:13px">${+s.qty||0}</span>`}
     ${can?`<button class="btn sm" data-act="qty" data-d="1" data-id="${esc(s.id)}" aria-label="Плюс">+</button>`:''}</div>`}).join('')}</div>`).join(''):'<div class="panel empty">Склад пуст. Добавьте комплектующие — они будут списываться, когда сборщик начинает сборку.</div>'}
   <div class="section-h"><h2>Каталог</h2><span class="spacer"></span>${adm?`<button class="btn sm" data-act="editKit">${icon('plus')}Комплект</button>`:''}</div>
   <div class="list">${S.kits.length?kitsSorted().map(k=>{const kc=costOf('kit_'+k.id);return `<button class="row" ${adm?`data-act="editKit" data-id="${esc(k.id)}"`:'style="cursor:default"'}><div class="main"><div class="t1">${esc(k.name)}${k.popular?'<span class="pill accent">топ</span>':''}</div><div class="t2">${esc((k.items||[]).map(i=>(S.stock.find(s=>s.id===i.sku)?.name||'?')+(i.qty>1?' ×'+i.qty:'')).join(', ')||(k.custom?'цена вручную':'состав для склада не задан'))}</div></div><div class="side num">${k.price!=null?`<div style="color:var(--fg);font-weight:700">${mln(k.price)}</div>`:''}${k.price!=null?`<div>Kaspi ${mln(k.priceKaspi??up1k(k.price/.85))}</div>`:''}${adm&&kc!=null?`<div>себест. ${mln(kc)}</div>`:''}</div></button>`}).join(''):'<div class="empty">Комплектов нет.</div>'}</div>
@@ -2748,6 +2751,7 @@ document.addEventListener('input',e=>{const cc=e.target.dataset?.cc;if(cc){S.cal
   const mx=e.target.dataset?.mix;if(mx==='cash'){S.calc.mixCash=num(e.target.value)||0;clearTimeout(inT);inT=setTimeout(paint,250);return}
   const of=e.target.closest&&e.target.closest('form[data-form="order"]');if(of){recalcOrderForm(of,e.target);return}const k=e.target.dataset?.input;if(!k)return;S.f[k]=e.target.value;clearTimeout(inT);inT=setTimeout(paint,180)});
 document.addEventListener('change',e=>{
+  const sqid=e.target.dataset?.sq;if(sqid){const s=S.stock.find(x=>x.id===sqid);const v=Math.max(0,Math.round(+e.target.value||0));e.target.value=v;if(s&&v!==(+s.qty||0))upd(doc('stock/'+s.id),{qty:v}).then(ok=>ok&&toast(`${s.name}: ${v} шт`));return}
   const mr=e.target.dataset?.mr;if(mr){S.f.mr={...(S.f.mr||{p:'custom'}),p:'custom',[mr]:e.target.value};try{localStorage.setItem('teb.mr',JSON.stringify(S.f.mr))}catch(x){}setTimeout(schedulePaint,0);return}
   const pl=e.target.dataset?.pl;if(pl){const m=e.target.dataset.m,k=e.target.dataset.k;const days={...(S.paylog[m]||{})};const cur={...(days[k]||{})};if(pl==='w')cur.w=e.target.checked?1:0;else cur.sales=num(e.target.value)||0;days[k]=cur;S.paylog[m]=days;put(doc('paylog/'+m),{days}).then(ok=>ok&&toast('Сохранено'));setTimeout(schedulePaint,0);return}
   if(e.target.dataset?.mix==='via'){S.calc.mixVia=e.target.value;paint();return}
