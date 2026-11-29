@@ -710,7 +710,7 @@ var K=[{x:.47,y:.62,z:.92},{x:.765,y:.64,z:.42},{x:.414,y:.53,z:.5},{x:.40,y:.79
 /* ---------- cached layout (no reads during scroll) ---------- */
 var L={},camW=0,docH=0;
 function rowInfo(row){var a=[].map.call(row.children,function(c){return c.offsetLeft+c.offsetWidth/2});return {c:a,s:VW/2-a[0],e:VW/2-a[a.length-1]}}
-function measure(){VH=innerHeight;VW=innerWidth;
+function measure(){VW=innerWidth;VH=document.querySelector('#tour .pin').offsetHeight||innerHeight;
   ['hero','tour','fpsT','box','risk','revs','price','hz'].forEach(function(id){var el=E[id],t=0,n=el;while(n){t+=n.offsetTop;n=n.offsetParent}L[id]={t:t,h:el.offsetHeight}});
   camW=Math.min(VW,VH*1.15);L.picW=E.hPic.offsetWidth;E.cam.style.width=camW+'px';
   E.row.style.transform='none';E.rrow.style.transform='none';L.row=rowInfo(E.row);L.rrow=rowInfo(E.rrow);
@@ -721,13 +721,14 @@ function P(id,y){var s=L[id];return cl((y-s.t)/(s.h-VH))}
 function vis(id,y){var s=L[id];return y+VH>s.t-50&&y<s.t+s.h+50}
 /* ---------- smoothing: progress lerps toward target ---------- */
 var cur={},tgt={};
-function sm(k,v){if(RM||cur[k]===undefined||cur[k]<0){cur[k]=v;return v}cur[k]+=(v-cur[k])*.2;if(Math.abs(v-cur[k])<.0004)cur[k]=v;tgt[k]=v;return cur[k]}
-function moving(){for(var k in cur)if(tgt[k]!==undefined&&tgt[k]>=0&&Math.abs(cur[k]-tgt[k])>=.0004)return true;return false}
+var seen={},fr=0;
+function sm(k,v){var fresh=seen[k]!==fr-1;seen[k]=fr;if(RM||fresh||cur[k]===undefined||cur[k]<0){cur[k]=tgt[k]=v;return v}tgt[k]=v;cur[k]+=(v-cur[k])*.22;if(Math.abs(v-cur[k])<.0004)cur[k]=v;return cur[k]}
+function moving(){for(var k in cur)if(seen[k]===fr&&Math.abs(cur[k]-tgt[k])>=.0004)return true;return false}
 function tf(el,v){el.style.transform=v}
 var lastStep=-1,lastHud='',hudPct=-1,full=false;
 var HUD=[[0,'Прокачка'],['tour','Железо ✓'],['fpsT','FPS ✓'],['box','Комплект ✓'],['risk','Гарантия ✓'],['revs','Отзывы ✓']];
 function frame(){
-  var y=scrollY;
+  fr++;var y=scrollY;
   tf(E.prog,'scaleX('+(docH>VH?y/(docH-VH):0)+')');
   /* hero */
   if(vis('hero',y)){var hp=sm('hero',P('hero',y)),e1=ease(seg(hp,0,.85));
@@ -777,9 +778,10 @@ function frame(){
 var tk=false;function req(){if(!tk){tk=true;requestAnimationFrame(function(){tk=false;frame()})}}
 addEventListener('scroll',req,{passive:true});
 var rz;function remeasure(){clearTimeout(rz);rz=setTimeout(function(){measure();req()},120)}
-addEventListener('resize',function(){if(Math.abs(innerWidth-VW)>2||Math.abs(innerHeight-VH)>120)remeasure()});
+addEventListener('resize',function(){if(Math.abs(innerWidth-VW)>2)remeasure()});
+addEventListener('orientationchange',remeasure);
 addEventListener('load',remeasure);
-if(window.ResizeObserver)new ResizeObserver(remeasure).observe(document.body);
+var bodyH=0;if(window.ResizeObserver)new ResizeObserver(function(){var h=document.body.offsetHeight;if(Math.abs(h-bodyH)>4){bodyH=h;remeasure()}}).observe(document.body);
 /* ---------- hz canvases ---------- */
 var cvs=[].slice.call(document.querySelectorAll('canvas[data-hz]')),running=false;
 function sizeC(){cvs.forEach(function(c){var r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d})}
