@@ -379,13 +379,13 @@ function specRows(){var k=kit();var r=[];var ch=function(g){return S[g]!==(g==='
   r.push(['Процессор',G('cpu').n+(S.cpu==='7800x3d'?' + плата B850':''),ch('cpu')]);
   r.push(['Охлаждение',G('cool').n,ch('cool')]);
   r.push(['Видеокарта',G('gpu').n,ch('gpu')]);
-  r.push(['Память',G('ram').n+' 5600 МГц',ch('ram')]);
-  r.push(['Накопитель',G('ssd').n+' NVMe'+(S.hdd!=='no'?' + HDD 1 ТБ':''),ch('ssd')||ch('hdd')]);
-  r.push(['Корпус',(S.color==='white'?'белый':'чёрный')+', RGB-вентиляторы',ch('color')]);
+  r.push(['Память',G('ram').n+' 5600 МГц'+(ch('ram')?'':' GEIL'),ch('ram')]);
+  r.push(['Накопитель',G('ssd').n+(ch('ssd')?' NVMe':' M.2 PNY')+(S.hdd!=='no'?' + HDD 1 ТБ':''),ch('ssd')||ch('hdd')]);
+  r.push(['Корпус',(S.color==='white'?'белый':'чёрный')+' (цвет на выбор), RGB-вентиляторы',ch('color')]);
   r.push(['Блок питания','Thermaltake 650 Вт 80+ Bronze',false]);
   if(k.mon)r.push(['Монитор',G('mon').n,ch('mon')]);
-  if(k.peri)r.push(['Периферия',S.peri==='mchose'?'MCHOSE: клавиатура, мышь, наушники':'механическая клавиатура, мышь, наушники + коврик',ch('peri')]);
-  r.push(['Система','Windows 11, драйверы, тест',false]);return r}
+  if(k.peri){if(S.peri==='mchose')r.push(['Периферия','MCHOSE: клавиатура, мышь, наушники',true]);else{r.push(['Клавиатура','Ajazz AK820, механическая',false]);r.push(['Мышь','Aula SX580, беспроводная',false]);r.push(['Наушники','Aula G7 с микрофоном, беспроводные',false]);r.push(['Коврик','игровой, большой',false])}}
+  r.push(['Система','Windows 11 Pro + Office (лицензия на 3 года), драйверы, тест',false]);return r}
 function renderSpec(){document.getElementById('spec').innerHTML=specRows().map(function(x){return '<li'+(x[2]?' class="ch"':'')+'><b>'+x[0]+'</b><span>'+x[1]+'</span></li>'}).join('')}
 function renderStage(){var white=S.color==='white';
   document.getElementById('shell').setAttribute('fill',white?'#eceaf2':'#15141c');document.getElementById('shell').setAttribute('stroke',white?'#cfcbd9':'#3a3848');
