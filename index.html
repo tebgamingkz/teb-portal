@@ -759,7 +759,7 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   subCol('notes',col('notes').orderBy('updatedAt','desc').limit(1000),a=>S.notes=a);
   subCol('incidents',col('incidents').orderBy('createdAt','desc').limit(200),a=>S.incidents=a);
   subCol('pre',col('leads').where('pre','==',true).limit(500),a=>S.pre=a.filter(x=>x.pre));
-  subCol('stock',col('stock'),a=>S.stock=a.sort((x,y)=>(x.cat||'').localeCompare(y.cat||'','ru')||(x.name||'').localeCompare(y.name||'','ru')));
+  subCol('stock',col('stock'),a=>{S.blanks=a.filter(x=>x.kind==='blank').sort((x,y)=>(+y.n||0)-(+x.n||0));S.stock=a.filter(x=>x.kind!=='blank').sort((x,y)=>(x.cat||'').localeCompare(y.cat||'','ru')||(x.name||'').localeCompare(y.name||'','ru'))});
   subCol('kits',col('kits'),a=>S.kits=a);
   subCol('upgrades',col('upgrades'),a=>S.upgrades=a.sort((x,y)=>(x.order??999)-(y.order??999)));
   subCol('chat',col('chat').orderBy('at','desc').limit(150),a=>S.chat=a.reverse());
@@ -1437,6 +1437,7 @@ VIEW.build=()=>{
   return `
   ${r==='builder'?`<div class="section-h"><h2>Мои заказы</h2><span class="spacer"></span><span class="muted small num">${mine.length}</span></div>
   <div class="list">${mine.length?mine.map(card).join(''):'<div class="empty">Свободных у вас нет — возьмите заказ из очереди ниже.</div>'}</div>`:''}
+  ${blanksSection()}
   <div class="section-h"><h2>Очередь — никто не взял</h2><span class="spacer"></span><span class="muted small num">${free.length}</span></div>
   <div class="list">${free.length?free.map(o=>`<div class="row" style="cursor:default">
      <div class="main" data-act="openOrder" data-id="${esc(o.id)}" style="cursor:pointer"><div class="t1"><span class="num">№${esc(o.num||'—')}</span>${o.urgent?'<span class="pill bad">срочно</span>':''}${shipPill(o)}</div>
@@ -1456,7 +1457,7 @@ const SETUP_TIPS={bios:'Скачать последний BIOS с сайта п�
 function btrack(o,big){const i=BTRACK.findIndex(([s])=>s===o.stage);const cur=o.stage==='queue'?-1:(['shipped','delivered','packed'].includes(o.stage)?5:i);
   return `<div class="btrack ${big?'big':''}">${BTRACK.map(([s,t],n)=>`<div class="bt ${n<cur?'done':n===cur?'on':''}"><i>${n<cur?'✓':n+1}</i>${big?`<span>${t}</span>`:''}</div>`).join('')}</div>`}
 function buildPanel(o,canBuild){
-  if(o.stage==='queue')return `<div class="bpanel"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small muted">${o.builderId?`Назначен: <b>${esc(nameOf(o.builderId))}</b>. Нажмите «Начал сборку», когда приступите.`:'Ждёт, пока старший сборщик назначит.'}</div>${canBuild&&o.builderId?`<button class="btn ${S.f.qd===o.id?'good':''} block" style="min-height:46px" data-act="quickDone" data-id="${esc(o.id)}">${S.f.qd===o.id?'Точно готово? Нажмите ещё раз':'✓ Готово — собран, настроен, упакован'}</button>`:''}</div>`;
+  if(o.stage==='queue')return `<div class="bpanel"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small muted">${o.builderId?`Назначен: <b>${esc(nameOf(o.builderId))}</b>. Нажмите «Начал сборку», когда приступите.`:'Ждёт, пока старший сборщик назначит.'}</div>${(canBuild||canAssign())&&readyBlanks().length?`<button class="btn block" style="min-height:46px" data-act="pickBlank" data-id="${esc(o.id)}">📦 Взять из заготовок · готово ${readyBlanks().length}</button>`:''}${canBuild&&o.builderId?`<button class="btn ${S.f.qd===o.id?'good':''} block" style="min-height:46px" data-act="quickDone" data-id="${esc(o.id)}">${S.f.qd===o.id?'Точно готово? Нажмите ещё раз':'✓ Готово — собран, настроен, упакован'}</button>`:''}</div>`;
   if(!IN_BUILD.includes(o.stage))return o.builtAt?`<div class="bpanel done"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small">Выполнено ${fmtDT(o.builtAt)} · ${esc(nameOf(o.builtBy||o.builderId))}</div></div>`:'';
   const P=stageProgress(o);const [,,desc]=STAGE_LIST[o.stage];const ti=BTRACK.findIndex(([s])=>s===o.stage);const next=BTRACK[ti+1];
   const media=(o.media||[]).length;const ok=P.done>=P.need;
@@ -1493,6 +1494,14 @@ function bcard(o){const P=stageProgress(o);const st=o.stage==='queue'?'Ждёт 
    <div class="bmeta">${o.urgent?'<span class="pill bad">срочно</span>':''}${o.caseModel?`<span class="pill">${esc(o.caseModel)}</span>`:''}${shipPill(o)}</div>
    ${btrack(o,false)}
    <div class="bfoot"><span>${esc(o.city||'')}</span><span>на этапе ${ago(o.stageAt||o.createdAt)}</span></div></button>`}
+/* ---------- Заготовки: ПК, собранные заранее, без клиента. Хранятся в stock с kind:'blank', номер З-1, З-2… ---------- */
+const blankName=b=>'З-'+(b.n||'?');
+const nextBlankN=()=>Math.max(0,...(S.blanks||[]).map(b=>+b.n||0))+1;
+const blankDesc=b=>[b.product||kitOf(b.kitId)?.name,b.caseModel,(b.upgrades||[]).map(id=>upOf(id)?.name).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+const readyBlanks=()=>(S.blanks||[]).filter(b=>b.status==='ready');
+function blanksSection(){const list=(S.blanks||[]).filter(b=>b.status!=='used');const ready=list.filter(b=>b.status==='ready').length;
+  return `<div class="section-h"><h2>Заготовки</h2><span class="spacer"></span><span class="muted small num">${ready} готово</span><button class="btn sm primary" data-act="newBlank">+ Заготовка</button></div>
+  <div class="list">${list.length?list.map(b=>`<div class="row" style="cursor:default"><div class="main"><div class="t1"><span class="num">${esc(blankName(b))}</span><span class="pill ${b.status==='ready'?'good':'accent'}">${b.status==='ready'?'готова':'в сборке'}</span></div><div class="t2">${esc(blankDesc(b))}${b.note?' · '+esc(b.note):''}</div></div><div class="side">${esc(nameOf(b.builtBy||b.builderId))}<div>${ago(b.readyAt||b.createdAt)}</div></div>${b.status!=='ready'&&(b.builderId===whoId()||S.isAdmin||canAssign())?`<button class="btn sm good" data-act="blankReady" data-id="${esc(b.id)}">Готова</button>`:''}${S.isAdmin?`<button class="btn sm" data-act="delBlank" data-id="${esc(b.id)}" aria-label="Удалить заготовку">✕</button>`:''}</div>`).join(''):'<div class="empty">Заготовок нет. Соберите ПК заранее и нажмите «+ Заготовка» — ему присвоится свой номер.</div>'}</div>`}
 function buildBuilderView(){
   const me=bMe();const mm=S.team.find(m=>m.id===me);const lead=canAssign();
   if(!me)return `<div class="panel empty">${S.isAdmin?'Добавьте сборщиков в «Команде».':'Ваш аккаунт ещё не привязан к сотруднику — попросите администратора.'}</div>`;
@@ -1506,6 +1515,7 @@ function buildBuilderView(){
   <div class="bhero"><div><div class="l">В работе</div><div class="v">${mine.length}</div></div><div><div class="l">Готово сегодня</div><div class="v">${doneToday.length}</div></div><div><div class="l">За месяц</div><div class="v">${monthBuilds}</div></div></div>
   <div class="section-h"><h2 style="font-family:var(--f-display);font-size:20px">${S.isAdmin?esc(mm?.name||'')+' · активные':'Мои активные заказы'}</h2><span class="spacer"></span><span class="muted small">${mine.length?'нажмите, чтобы открыть этапы':''}</span></div>
   ${mine.length?`<div class="bcards">${mine.map(bcard).join('')}</div>`:`<div class="panel empty">Активных заказов нет. Возьмите заказ из очереди ниже или назначьте его кому-то.</div>`}
+  ${blanksSection()}
   <div class="section-h"><h2>Очередь</h2><span class="spacer"></span><span class="muted small num">${free.length}</span></div>
   <div class="list">${free.length?free.map(o=>`<div class="row" style="cursor:default">
      <div class="main" data-act="openOrder" data-id="${esc(o.id)}" style="cursor:pointer"><div class="t1"><span class="num">№${esc(o.num||'—')}</span>${o.urgent?'<span class="pill bad">срочно</span>':''}${shipPill(o)}</div>
@@ -2286,6 +2296,20 @@ SHEET.cour=({id,step})=>{const o=S.orders.find(x=>x.id===id);if(!o)return null;c
   if(step==='hand')return `${head(`Сдать деньги №${esc(o.num)}`,`${money(c.paidAmount)} · ${esc(c.paidMethod||'')}`)}<form class="form" data-form="courHand" data-id="${esc(id)}"><div class="field"><label for="chm">Как передали</label><select class="inp" id="chm" name="method">${['Перевод на Kaspi Gold компании','Наличными Адилю','В кассу шоурума','Деньги сразу ушли на счёт компании'].map(x=>opt(x,x)).join('')}</select></div><div class="field"><label for="chn">Комментарий</label><input class="inp" id="chn" name="note" placeholder="кому, номер чека"></div><button class="btn primary" type="submit">Деньги переданы</button></form>`;
   return null};
 
+SHEET.blankForm=()=>{const ks=kitsSorted().filter(k=>!k.custom);const k0=ks.find(k=>k.id==='begemot')||ks[0];
+  return `${head('Новая заготовка','Номер присвоится сам: З-'+nextBlankN())}<form class="form" data-form="blank">
+   <div class="field"><label for="bf-k">Комплект</label><select class="inp" id="bf-k" name="kitId">${ks.map(k=>`<option value="${esc(k.id)}" ${k===k0?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div>
+   <div class="field"><label>Корпус</label><div class="checks"><label class="check"><input type="radio" name="color" value="WaterCube Black" checked>чёрный</label><label class="check"><input type="radio" name="color" value="WaterCube White">белый</label></div></div>
+   <div class="field"><label>Апгрейды</label>${upGroupsHtml([],'name="up"',k0)}</div>
+   <div class="field"><label for="bf-n">Примечание</label><input class="inp" id="bf-n" name="note" placeholder="необязательно"></div>
+   <div class="btns"><button class="btn primary" type="submit" style="flex:1">Создать и начать сборку</button></div></form>`};
+SHEET.pickBlank=id=>{const o=S.orders.find(x=>x.id===id);if(!o)return null;const sel=S.f.pickB;
+  const ready=readyBlanks().sort((a,b)=>((b.kitId===o.kitId)-(a.kitId===o.kitId))||((b.caseModel===o.caseModel)-(a.caseModel===o.caseModel))||(a.n-b.n));
+  const ob=ready.find(b=>b.id===sel);
+  return `${head('Заготовка для №'+esc(o.num||''),'Выберите — заказ сразу станет выполненным')}
+  <div class="hint">Заказ: ${esc([o.product||kitOf(o.kitId)?.name,o.caseModel,(o.upgrades||[]).map(u=>upOf(u)?.name).filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</div>
+  <div class="list">${ready.map(b=>`<button class="row" data-act="selBlank" data-v="${esc(b.id)}" aria-pressed="${b.id===sel}" style="${b.id===sel?'outline:2px solid var(--accent)':''}"><div class="main"><div class="t1"><span class="num">${esc(blankName(b))}</span>${b.kitId===o.kitId?'<span class="pill good">тот же комплект</span>':'<span class="pill warn">другой комплект</span>'}${b.caseModel&&o.caseModel&&b.caseModel!==o.caseModel?'<span class="pill warn">другой корпус</span>':''}</div><div class="t2">${esc(blankDesc(b))}</div></div><div class="side">${esc(nameOf(b.builtBy||b.builderId))}</div></button>`).join('')||'<div class="empty">Готовых заготовок нет.</div>'}</div>
+  ${ob?`<button class="btn good block" style="min-height:52px" data-act="useBlank" data-id="${esc(o.id)}" data-b="${esc(ob.id)}">✓ №${esc(o.num||'')} ← ${esc(blankName(ob))} · готово</button>`:''}`};
 SHEET.stockItem=id=>{const s=id?S.stock.find(x=>x.id===id):{};if(id&&!s)return null;const cats=[...new Set(S.stock.map(x=>x.cat).filter(Boolean).concat(['Процессоры','Видеокарты','Память','Накопители','Материнские платы','Блоки питания','Корпуса','Охлаждение','Мониторы','Периферия','Подарки']))];
   return `${head(id?esc(s.name):'Новая позиция')}<form class="form" data-form="stock" data-id="${esc(id||'')}">
    <div class="field"><label for="sf-n">Название</label><input class="inp" id="sf-n" name="name" required value="${esc(s.name||'')}" ${id?'':'autofocus'}></div>
@@ -2547,6 +2571,16 @@ ACT.cancelOrder=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.t
 ACT.incStatus=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;
   if(await upd(doc('incidents/'+i.id),{status:d.v,lastAt:Date.now()}))await col('incidents/'+i.id+'/msgs').add({at:Date.now(),sys:true,text:`${nameOf(whoId())}: статус «${INC_ST[d.v][0]}»`}).catch(()=>{})};
 ACT.qty=async d=>{const s=S.stock.find(x=>x.id===d.id);if(!s)return;await upd(doc('stock/'+s.id),{qty:(+s.qty||0)+(+d.d)})};
+ACT.newBlank=()=>openSheet('blankForm');
+ACT.blankReady=async d=>{const b=(S.blanks||[]).find(x=>x.id===d.id);if(!b)return;if(await upd(doc('stock/'+b.id),{status:'ready',readyAt:Date.now(),builtBy:b.builderId||whoId()})){toast(blankName(b)+' готова');sysChat(`✅ Заготовка ${blankName(b)} готова (${nameOf(b.builderId)})`)}};
+ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}try{await doc('stock/'+d.id).delete();toast('Заготовка удалена')}catch(e){toast(errText(e))}};
+ACT.pickBlank=d=>{S.f.pickB=null;openSheet('pickBlank',d.id)};
+ACT.selBlank=d=>{S.f.pickB=d.v;paintSheet()};
+ACT.useBlank=async d=>{const o=S.orders.find(x=>x.id===d.id),b=(S.blanks||[]).find(x=>x.id===d.b);if(!o||!b)return;if(b.status!=='ready')return toast('Эту заготовку уже взяли');
+  const bid=b.builtBy||b.builderId||whoId();
+  if(!await upd(doc('stock/'+b.id),{status:'used',orderId:o.id,orderNum:o.num||'',usedAt:Date.now(),usedBy:whoId()}))return;
+  o.builderId=bid;o.stockDeducted=true;
+  if(await upd(doc('orders/'+o.id),{builderId:bid,stockDeducted:true,blankId:b.id,blankNum:blankName(b),history:hist(o,'Взята заготовка '+blankName(b)+' ('+nameOf(bid)+')')})){S.f.pickB=null;closeSheet();await ACT.packed({id:o.id})}};
 ACT.delStock=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('stock/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
 ACT.delKit=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('kits/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
 ACT.delExp=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('expenses/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
@@ -2654,6 +2688,10 @@ FORM.courPay=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)r
 FORM.courHand=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;
   if(await upd(doc('orders/'+o.id),{courier:{...(o.courier||{}),status:'handed',handedMethod:fd.get('method'),handedNote:(fd.get('note')||'').trim(),handedAt:Date.now()},history:hist(o,'Деньги сданы: '+fd.get('method'))})){closeSheet();toast('Деньги переданы')}};
 async function saveCost(key,v){if(!S.isAdmin)return true;return put(doc('costs/'+key),{cost:v,at:Date.now()})}
+FORM.blank=async fd=>{const k=kitOf(fd.get('kitId'));const n=nextBlankN();const me=whoId();
+  let deducted=false;if(k&&(k.items||[]).length){for(const it of k.items){const st=S.stock.find(x=>x.id===it.sku);if(st)await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}deducted=true}
+  const ok=await put(col('stock').doc(),{kind:'blank',n,kitId:k?.id||null,product:k?.name||'',caseModel:fd.get('color')||'',upgrades:fd.getAll('up'),note:String(fd.get('note')||'').trim(),status:'building',builderId:me,createdAt:Date.now(),stockDeducted:deducted});
+  if(ok){closeSheet();toast('Заготовка З-'+n+' создана'+(deducted?', склад списан':''));sysChat(`🧩 ${nameOf(me)} собирает заготовку З-${n} (${k?.name||''})`)}};
 FORM.stock=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||'').trim(),cat:(fd.get('cat')||'').trim(),qty:num(fd.get('qty'))||0,min:num(fd.get('min'))||0};
   const ref=id?doc('stock/'+id):col('stock').doc();
   const ok=id?await upd(ref,data):await put(ref,data);if(ok&&S.isAdmin&&num(fd.get('cost'))!=null)await saveCost('stock_'+ref.id,num(fd.get('cost')));if(ok){closeSheet();toast('Склад обновлён')}};
