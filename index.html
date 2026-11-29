@@ -656,8 +656,8 @@ const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь р�
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
  admin:['dash','orders','pre','notes','stock','build','money','team','calc','mchat','inc','chat','courier'],
- manager:['notes','orders','pre','calc','mchat','pay','build','inc','stock','sched'],
- builder:['build','bpay','inc','stock','sched'],
+ manager:['notes','orders','pre','calc','mchat','pay','build','inc','sched'],
+ builder:['build','bpay','inc','sched'],
  courier:['courier','sched']};
 
 /* ---------- state ---------- */
@@ -1809,7 +1809,7 @@ VIEW.courier=()=>{
 };
 
 VIEW.stock=()=>{
-  const q=(S.f.stockQ||'').toLowerCase();const can=isLead();const adm=S.isAdmin;
+  const q=(S.f.stockQ||'').toLowerCase();const can=S.isAdmin&&!S.viewAs;const adm=S.isAdmin;
   const list=S.stock.filter(s=>!q||[s.name,s.cat].join(' ').toLowerCase().includes(q));
   const cats=[...new Set(list.map(s=>s.cat||'Прочее'))];
   const value=S.stock.reduce((a,s)=>a+(+s.qty||0)*(costOf('stock_'+s.id)||0),0);
@@ -2467,8 +2467,8 @@ ACT.openInc=d=>{
 ACT.assign=d=>{if(!canAssign())return toast('Назначать могут только сборщики');openSheet('assign',d.id)};
 ACT.ship=d=>openSheet('ship',d.id);
 ACT.cour=d=>{if(d.step==='recv')return courRecv(d.id);openSheet('cour',{id:d.id,step:d.step})};
-ACT.newStock=()=>openSheet('stockItem',null);
-ACT.editStock=d=>openSheet('stockItem',d.id);
+ACT.newStock=()=>S.isAdmin&&openSheet('stockItem',null);
+ACT.editStock=d=>S.isAdmin&&openSheet('stockItem',d.id);
 ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
 ACT.newExp=()=>openSheet('exp',null);
@@ -2581,7 +2581,7 @@ ACT.cancelOrder=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.t
   const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{stage:'cancelled',stageAt:Date.now(),history:hist(o,'Отменён')})){toast('Заказ отменён');relayOrderEdit({...o,stage:'cancelled'},'отменён')}};
 ACT.incStatus=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;
   if(await upd(doc('incidents/'+i.id),{status:d.v,lastAt:Date.now()}))await col('incidents/'+i.id+'/msgs').add({at:Date.now(),sys:true,text:`${nameOf(whoId())}: статус «${INC_ST[d.v][0]}»`}).catch(()=>{})};
-ACT.qty=async d=>{const s=S.stock.find(x=>x.id===d.id);if(!s)return;await upd(doc('stock/'+s.id),{qty:(+s.qty||0)+(+d.d)})};
+ACT.qty=async d=>{if(!S.isAdmin)return;const s=S.stock.find(x=>x.id===d.id);if(!s)return;await upd(doc('stock/'+s.id),{qty:(+s.qty||0)+(+d.d)})};
 ACT.newBlank=()=>openSheet('blankForm');
 ACT.blankReady=async d=>{const b=(S.blanks||[]).find(x=>x.id===d.id);if(!b)return;if(await upd(doc('stock/'+b.id),{status:'ready',readyAt:Date.now(),builtBy:b.builderId||whoId()})){toast(blankName(b)+' готова');sysChat(`✅ Заготовка ${blankName(b)} готова (${nameOf(b.builderId)})`)}};
 ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}try{await doc('stock/'+d.id).delete();toast('Заготовка удалена')}catch(e){toast(errText(e))}};
@@ -2751,7 +2751,7 @@ document.addEventListener('input',e=>{const cc=e.target.dataset?.cc;if(cc){S.cal
   const mx=e.target.dataset?.mix;if(mx==='cash'){S.calc.mixCash=num(e.target.value)||0;clearTimeout(inT);inT=setTimeout(paint,250);return}
   const of=e.target.closest&&e.target.closest('form[data-form="order"]');if(of){recalcOrderForm(of,e.target);return}const k=e.target.dataset?.input;if(!k)return;S.f[k]=e.target.value;clearTimeout(inT);inT=setTimeout(paint,180)});
 document.addEventListener('change',e=>{
-  const sqid=e.target.dataset?.sq;if(sqid){const s=S.stock.find(x=>x.id===sqid);const v=Math.max(0,Math.round(+e.target.value||0));e.target.value=v;if(s&&v!==(+s.qty||0))upd(doc('stock/'+s.id),{qty:v}).then(ok=>ok&&toast(`${s.name}: ${v} шт`));return}
+  const sqid=e.target.dataset?.sq;if(sqid){if(!S.isAdmin)return;const s=S.stock.find(x=>x.id===sqid);const v=Math.max(0,Math.round(+e.target.value||0));e.target.value=v;if(s&&v!==(+s.qty||0))upd(doc('stock/'+s.id),{qty:v}).then(ok=>ok&&toast(`${s.name}: ${v} шт`));return}
   const mr=e.target.dataset?.mr;if(mr){S.f.mr={...(S.f.mr||{p:'custom'}),p:'custom',[mr]:e.target.value};try{localStorage.setItem('teb.mr',JSON.stringify(S.f.mr))}catch(x){}setTimeout(schedulePaint,0);return}
   const pl=e.target.dataset?.pl;if(pl){const m=e.target.dataset.m,k=e.target.dataset.k;const days={...(S.paylog[m]||{})};const cur={...(days[k]||{})};if(pl==='w')cur.w=e.target.checked?1:0;else cur.sales=num(e.target.value)||0;days[k]=cur;S.paylog[m]=days;put(doc('paylog/'+m),{days}).then(ok=>ok&&toast('Сохранено'));setTimeout(schedulePaint,0);return}
   if(e.target.dataset?.mix==='via'){S.calc.mixVia=e.target.value;paint();return}
