@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Бегамот — игровой компьютер под ключ | TEB GAMING</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="Игровой ПК Ryzen 5 7500F + RTX 5060, монитор Lenovo Legion 320 Гц и периферия. Собери свой комплект, выбери цвет и отправь заказ в WhatsApp. Рассрочка Kaspi 0-0-24.">
 <meta property="og:title" content="Бегамот — игровой компьютер под ключ">
 <meta property="og:description" content="Собери свой комплект за минуту: видеокарта, память, цвет корпуса. 685 000 ₸ или рассрочка Kaspi.">
@@ -150,40 +151,107 @@ footer b{color:var(--fg)}
 .yt .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:50%;background:rgba(255,0,0,.9);color:#fff;display:grid;place-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (min-width:620px){h1{font-size:46px}}
-/* ===== scroll animations ===== */
-.rv{opacity:0;transform:translateY(34px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+/* ===== CINEMATIC SCROLL ===== */
+html,body{overflow-x:clip}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;transition:background .4s}
+.topbar.solid{background:rgba(22,21,31,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.topbar img{height:34px;width:auto;display:block}
+.trk{position:relative}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+/* HERO — Firewatch-style layers */
+#hero{height:240vh;height:240svh}
+#hero .pin{background:linear-gradient(180deg,#1a1430 0%,#3b2350 34%,#a8465a 58%,#f08a4b 74%,#ffc78a 86%)}
+.lay{position:absolute;left:0;right:0;will-change:transform}
+.lay svg{display:block;width:100%;height:auto}
+#sun{position:absolute;left:50%;top:36%;width:62vmin;height:62vmin;margin-left:-31vmin;border-radius:50%;background:radial-gradient(circle,#fff3d6 0%,#ffc37e 38%,rgba(255,140,80,0) 70%);will-change:transform,opacity}
+#stars{position:absolute;inset:0;opacity:0;will-change:opacity}
+#stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:tw 3s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+#hTitle{position:absolute;left:0;right:0;top:20%;text-align:center;will-change:transform,opacity;padding:0 12px}
+#hTitle .k{font-weight:800;font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:#ffe3c4;opacity:.9}
+#hTitle h1{font-family:var(--fd);font-weight:800;font-size:clamp(46px,15.5vw,150px);line-height:.9;margin:10px 0 0;color:#fff4e6;letter-spacing:-.02em;text-shadow:0 6px 40px rgba(120,30,60,.45)}
+#hHint{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;color:#d8cbe6;font-size:13px;font-weight:700;z-index:6}
+#hHint b{display:block;font-size:20px;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+#hLine{position:absolute;left:0;right:0;top:46%;text-align:center;z-index:6;color:#f4efe9;font-family:var(--fd);font-weight:600;font-size:clamp(22px,6.4vw,44px);line-height:1.15;padding:0 22px;opacity:0;will-change:opacity,transform}
+#hLine span{color:var(--acc)}
+/* TOUR — camera over the photo */
+#tour{height:560vh;height:560svh;background:var(--bg)}
+#tour .pin{background:radial-gradient(120% 70% at 50% 45%,#262236 0%,var(--bg) 70%)}
+#cam{position:absolute;left:50%;top:46%;transform-origin:50% 50%;will-change:transform}
+#cam img{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 40px 120px -40px rgba(138,92,255,.55)}
+#cam::after{content:"";position:absolute;inset:-1px;background:radial-gradient(130% 100% at 50% 50%,transparent 55%,var(--bg) 100%);pointer-events:none;opacity:var(--vig,1)}
+.hs{position:absolute;width:0;height:0;opacity:0;transition:opacity .35s;z-index:2}
+.hs.on{opacity:1}
+.hs .in{position:absolute;left:0;top:0;transform:scale(var(--is,1));transform-origin:0 0}
+.hs .dot{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.25),0 0 22px 4px var(--acc2)}
+.hs .dot::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(255,255,255,.7);animation:ping 1.8s ease-out infinite}
+@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.hs .lb{position:absolute;top:-15px;white-space:nowrap;background:rgba(14,13,20,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:800;line-height:1.2}
+.hs .lb small{display:block;font-weight:600;color:var(--mut);font-size:11px}
+.hs.r .lb{left:16px}.hs.l .lb{right:16px}
+#cap{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));padding:0 18px;z-index:5}
+#cap .c{position:absolute;left:18px;right:18px;bottom:0;opacity:0;transform:translateY(16px);transition:opacity .45s,transform .45s}
+#cap .c.on{opacity:1;transform:none}
+#cap .k{font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+#cap h3{font-family:var(--fd);font-weight:600;font-size:clamp(24px,7vw,40px);line-height:1.08;margin:6px 0 6px}
+#cap p{margin:0;color:#cfc8da;font-size:15px;max-width:32em}
+#steps{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:8px;z-index:5}
+#steps i{width:5px;height:18px;border-radius:3px;background:rgba(255,255,255,.18);transition:background .3s,height .3s}
+#steps i.on{background:var(--acc);height:30px}
+/* FPS horizontal */
+#fpsT{height:420vh;height:420svh}
+#fpsT .pin{display:flex;flex-direction:column;justify-content:center}
+#fpsT .hd{padding:0 20px;margin-bottom:22px}
+#fpsT .hd .k{font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+#fpsT .hd h2{font-size:clamp(26px,7.5vw,44px);margin:6px 0 0;font-weight:800}
+#row{display:flex;gap:14px;padding:0 20px;will-change:transform}
+.gc{flex:none;width:min(76vw,420px);aspect-ratio:3/4;border-radius:26px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+.gc::before{content:"";position:absolute;inset:0;background:var(--g);opacity:.95;z-index:-1}
+.gc::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px);z-index:-1}
+.gc .gn{font-family:var(--fd);font-weight:800;font-size:28px;line-height:1}
+.gc .gt{font-size:13px;font-weight:700;opacity:.8;margin-top:6px}
+.gc .fv{font-family:var(--fd);font-weight:800;font-size:clamp(84px,26vw,150px);line-height:.85;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.gc .fu{font-weight:800;font-size:15px;letter-spacing:.1em;opacity:.85}
+.gc .mt{height:8px;border-radius:5px;background:rgba(0,0,0,.3);margin-top:14px;overflow:hidden}
+.gc .mt i{display:block;height:100%;background:#fff;border-radius:5px;transform-origin:left;transform:scaleX(var(--f,0))}
+#fpsT .ft{padding:18px 20px 0;color:var(--mut);font-size:12.5px}
+/* HZ demo */
+#hz{padding:70px 0 40px}
+#hz .w>.k{font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+#hz h2{font-size:clamp(28px,8vw,46px);font-weight:800;margin:6px 0 8px}
+#hz h2 span{background:linear-gradient(100deg,#fff,var(--acc) 40%,var(--acc2),var(--rgb2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lane{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px 14px}
+.lane .lh{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:8px}
+.lane .lh span{color:var(--mut);font-weight:700}
+.lane canvas{display:block;width:100%;height:64px;border-radius:10px;background:#0e0d14}
+.lane.hi{border-color:rgba(240,195,154,.55);box-shadow:0 0 0 3px rgba(240,195,154,.1)}
+/* BOX */
+#box{height:300vh;height:300svh}
+#box .pin{display:flex;flex-direction:column;justify-content:center;padding:0 18px}
+#box .k{font-size:11.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+#box h2{font-size:clamp(28px,8vw,46px);font-weight:800;margin:6px 0 18px}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px}
+.it{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;will-change:transform,opacity;opacity:0}
+.it.wide{grid-column:1/-1}
+.it .e{font-size:28px;line-height:1}
+.it b{display:block;margin-top:8px;font-size:15px;line-height:1.2}
+.it small{color:var(--mut);font-size:12.5px;font-weight:600}
+/* PRICE */
+#price{height:240vh;height:240svh}
+#price .pin{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 18px;background:radial-gradient(80% 50% at 50% 50%,rgba(138,92,255,.22),transparent 70%)}
+#pBig{font-family:var(--fd);font-weight:800;font-size:clamp(52px,17vw,140px);line-height:.95;letter-spacing:-.03em;will-change:transform,filter,opacity}
+#pBig small{display:block;font-size:.22em;letter-spacing:.12em;color:var(--mut);font-weight:600;margin-bottom:10px}
+#pMo{margin-top:16px;font-size:clamp(18px,5vw,26px);font-weight:800;color:var(--ok);opacity:0}
+#pMo span{display:block;color:var(--mut);font-size:14px;font-weight:600;margin-top:4px}
+#pCta{margin-top:26px;width:min(100%,420px);opacity:0}
+.sticky{transform:translateY(110%);transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.sticky.on{transform:none}
+.rv{opacity:0;transform:translateY(30px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
 .rv.in{opacity:1;transform:none}
-.rv.l{transform:translateX(-40px)}.rv.r{transform:translateX(40px)}.rv.z{transform:scale(.9)}
-.rv.l.in,.rv.r.in,.rv.z.in{transform:none}
-.hero h1,.hero .sub,.hero .proof,.hero .tag{animation:up .9s cubic-bezier(.2,.7,.2,1) both}
-.hero .tag{animation-delay:.05s}.hero h1{animation-delay:.15s}.hero .sub{animation-delay:.3s}.hero .proof{animation-delay:.45s}
-.hero .stage{animation:zin 1.1s cubic-bezier(.2,.7,.2,1) .35s both}
-@keyframes up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-@keyframes zin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
-#photo{transform:scale(var(--ps,1));transition:transform .1s linear}
-.scrollhint{display:flex;justify-content:center;margin-top:14px;color:var(--mut);font-size:12.5px;gap:6px;align-items:center;animation:bob 1.8s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(5px)}}
-/* story: big statements */
-.story{padding-block:10px}
-.chap{min-height:70vh;display:flex;flex-direction:column;justify-content:center;padding-block:40px}
-.chap .k{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
-.chap .num{font-family:var(--fd);font-weight:800;font-size:clamp(64px,22vw,120px);line-height:.95;margin:10px 0 6px;letter-spacing:-.03em;
- background:linear-gradient(100deg,#fff 10%,var(--acc) 45%,var(--acc2) 70%,var(--rgb2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.chap .num small{font-size:.38em;letter-spacing:0}
-.chap h3{font-family:var(--fd);font-weight:600;font-size:24px;line-height:1.2;margin:0 0 8px}
-.chap p{color:var(--mut);margin:0;font-size:16px;max-width:30em}
-.chap .glow{height:2px;margin-top:22px;border-radius:2px;background:linear-gradient(90deg,var(--rgb1),var(--rgb2),var(--rgb3));transform-origin:left;transform:scaleX(0);transition:transform 1.2s cubic-bezier(.2,.7,.2,1) .3s}
-.chap .in .glow,.chap.in .glow{transform:scaleX(1)}
-.shot{aspect-ratio:4/3;border-radius:20px;border:1px solid var(--line);margin-bottom:22px;background-image:url(white-2.webp);background-repeat:no-repeat;background-position:var(--x) var(--y);background-size:calc(var(--s) * 1.35);transition:background-size 1.8s cubic-bezier(.2,.7,.2,1),opacity .8s;box-shadow:0 30px 60px -30px rgba(138,92,255,.45)}
-.chap.in .shot{background-size:var(--s)}
-.progress{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--rgb1),var(--rgb2),var(--acc));z-index:30}
-.bar i{width:0!important}
-.fps.in .bar i{width:var(--w)!important;transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
-.fps .fr{opacity:0;transform:translateX(-16px);transition:opacity .5s,transform .5s}
-.fps.in .fr{opacity:1;transform:none}
-.spec li{opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s}
-.spec.in li{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){.rv,.fps .fr,.spec li{opacity:1!important;transform:none!important;transition:none!important}.hero *{animation:none!important}.bar i{width:var(--w)!important}.chap .glow{transform:none}.scrollhint{animation:none}}
+.progress{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--rgb1),var(--rgb2),var(--acc));z-index:50}
+@media (min-width:760px){#cap .c{left:50%;right:auto;width:560px;margin-left:-280px}}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}#stars i,.hs .dot::after,#hHint b{animation:none}}
 
 </style>
 <!-- Meta Pixel (набор данных «TEB Портал») -->
@@ -194,15 +262,78 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
 </head>
 <body>
 <div class="progress" id="prog"></div>
-<div class="w">
-  <header>
-    <img src="logo.png" alt="TEB GAMING" width="103" height="40">
-    <a class="hdr-wa" data-wa-plain href="#">Задать вопрос</a>
-  </header>
+<div class="topbar" id="topbar"><img src="logo.png" alt="TEB GAMING" width="87" height="34"><a class="hdr-wa" data-wa-plain href="#">Задать вопрос</a></div>
+
+<div class="trk" id="hero"><div class="pin">
+  <div id="stars"></div>
+  <div id="sun"></div>
+  <div class="lay" id="lFar" style="top:0;height:200%"></div>
+  <div id="hTitle"><div class="k">TEB GAMING · Алматы</div><h1>БЕГАМОТ</h1></div>
+  <div class="lay" id="lMid" style="top:0;height:200%"></div>
+  <div class="lay" id="lNear" style="top:0;height:200%"></div>
+  <div id="hLine">Игровой комплект под ключ.<br><span>Включил и играешь.</span></div>
+  <div id="hHint">листай<b>↓</b></div>
+</div></div>
+
+<div class="trk" id="tour"><div class="pin">
+  <div id="cam"><img src="white-2.webp" alt="Комплект Бегамот SETUP: ПК, монитор, клавиатура, мышь, наушники" width="1400" height="1050">
+    <div class="hs r" data-s="1" style="left:69.3%;top:58.1%"><div class="in"><i class="dot"></i><div class="lb">Ryzen 5 7500F<small>6 ядер Zen 4</small></div></div></div>
+    <div class="hs r" data-s="1" style="left:71.4%;top:66.7%"><div class="in"><i class="dot"></i><div class="lb">RTX 5060 8 ГБ<small>DLSS 4</small></div></div></div>
+    <div class="hs r" data-s="1" style="left:72%;top:77%"><div class="in"><i class="dot"></i><div class="lb">RGB-вентиляторы<small>тихо и холодно</small></div></div></div>
+    <div class="hs r" data-s="2" style="left:41.4%;top:48%"><div class="in"><i class="dot"></i><div class="lb">Lenovo Legion<small>24,5″ IPS · 320 Гц</small></div></div></div>
+    <div class="hs r" data-s="3" style="left:38.6%;top:85.7%"><div class="in"><i class="dot"></i><div class="lb">Ajazz AK820<small>механическая</small></div></div></div>
+    <div class="hs r" data-s="3" style="left:15.7%;top:68%"><div class="in"><i class="dot"></i><div class="lb">Aula G7<small>беспроводные + микрофон</small></div></div></div>
+    <div class="hs l" data-s="3" style="left:63.6%;top:83.8%"><div class="in"><i class="dot"></i><div class="lb">Aula SX580<small>беспроводная</small></div></div></div>
+  </div>
+  <div id="steps"><i></i><i></i><i></i><i></i></div>
+  <div id="cap">
+    <div class="c" data-s="0"><div class="k">Бегамот SETUP</div><h3>Всё для игры. В одной коробке.</h3><p>ПК, монитор 320 Гц, механика, беспроводные мышь и наушники. Собрано и проверено нами.</p></div>
+    <div class="c" data-s="1"><div class="k">Внутри</div><h3>Ryzen 5 7500F + RTX 5060</h3><p>DDR5 5600 МГц, SSD M.2, блок питания 650 Вт. Платформа AM5 — апгрейд потом без замены платы.</p></div>
+    <div class="c" data-s="2"><div class="k">Монитор</div><h3>320 кадров в секунду на экране</h3><p>Lenovo Legion 24,5″. Видишь соперника раньше, чем он тебя.</p></div>
+    <div class="c" data-s="3"><div class="k">Периферия</div><h3>Ничего докупать не надо</h3><p>Ajazz AK820, Aula SX580 и Aula G7 без проводов, большой коврик. Windows 11 Pro и Office уже стоят.</p></div>
+  </div>
+</div></div>
+
+<div class="trk" id="fpsT"><div class="pin">
+  <div class="hd"><div class="k">RTX 5060 · Full HD</div><h2>Сколько FPS выдаёт</h2></div>
+  <div id="row"></div>
+  <div class="ft">Ориентир по нашим сборкам и открытым тестам: высокие настройки, в онлайн-играх — соревновательные.</div>
+</div></div>
+
+<section id="hz"><div class="w">
+  <div class="k">Почему 320 Гц</div>
+  <h2>Больше кадров — <span>раньше видишь</span></h2>
+  <p class="lead">Схема: сколько кадров глаз получает за 50 мс резкого движения противника.</p>
+  <div class="lane"><div class="lh">Обычный монитор 60 Гц<span>≈ 3 кадра</span></div><canvas data-hz="60"></canvas></div>
+  <div class="lane hi"><div class="lh">Lenovo Legion 320 Гц<span style="color:var(--acc)">≈ 16 кадров</span></div><canvas data-hz="320"></canvas></div>
+</div></section>
+
+<div class="trk" id="box"><div class="pin">
+  <div class="k">Что в коробке</div>
+  <h2>Открыл. Подключил. Играешь.</h2>
+  <div class="items">
+    <div class="it wide"><span class="e">🖥️</span><b>Игровой ПК</b><small>Ryzen 5 7500F · RTX 5060 · DDR5 16 ГБ · SSD 512 ГБ</small></div>
+    <div class="it"><span class="e">📺</span><b>Монитор 320 Гц</b><small>Lenovo Legion 24,5″</small></div>
+    <div class="it"><span class="e">⌨️</span><b>Механика</b><small>Ajazz AK820</small></div>
+    <div class="it"><span class="e">🖱️</span><b>Мышь</b><small>Aula SX580, без провода</small></div>
+    <div class="it"><span class="e">🎧</span><b>Наушники</b><small>Aula G7, без провода</small></div>
+    <div class="it"><span class="e">🟪</span><b>Коврик</b><small>большой, игровой</small></div>
+    <div class="it"><span class="e">🪟</span><b>Windows 11 Pro</b><small>+ Office на 3 года</small></div>
+    <div class="it wide"><span class="e">🛡️</span><b>Гарантия 12 месяцев</b><small>на компьютер и всю периферию</small></div>
+  </div>
+</div></div>
+
+<div class="trk" id="price"><div class="pin">
+  <div id="pBig"><small>ВЕСЬ КОМПЛЕКТ</small>685 000 ₸</div>
+  <div id="pMo"></div>
+  <div id="pCta"><a class="btn wa" data-wa href="#">Оформить в WhatsApp</a><a class="btn ghost" href="#cfgStart" style="margin-top:10px">Собрать свой ↓</a></div>
+</div></div>
+
+<div class="w" id="cfgStart" style="padding-top:30px">
 
   <div class="hero">
-    <span class="tag">Включил и играешь</span>
-    <h1>Игровой комплект <span>«Бегамот»</span></h1>
+    <span class="tag">Конфигуратор</span>
+    <h2 style="font-size:30px;margin:12px 0 8px;font-weight:800">Собери свой <span style="color:var(--acc)">«Бегамот»</span></h2>
     <p class="sub">Ryzen 5 7500F + RTX 5060, монитор 320 Гц и вся периферия. Собери под себя за минуту — заказ уйдёт нам в WhatsApp.</p>
     <div class="proof"><span>Гарантия 12 мес</span><span>Полный комплект</span><span>Проверка при получении</span></div>
     <p class="inst" id="instLine" hidden></p>
@@ -240,19 +371,9 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </div>
   </div>
 
-  <div class="scrollhint" aria-hidden="true">листай вниз <span>↓</span></div>
+  <div class="grp" style="margin-top:14px"><div class="grp-h"><b>Цвет корпуса</b></div><div class="sw" id="colors"></div></div>
 
-  <div class="story">
-    <div class="chap rv"><div class="shot" style="--x:78%;--y:62%;--s:300%" role="img" aria-label="Видеокарта"></div><span class="k">Видеокарта</span><div class="num" data-count="300">300<small>+ FPS</small></div><h3>RTX 5060 в CS2</h3><p>Новое поколение NVIDIA с DLSS 4. Valorant, Dota 2 и Fortnite идут плавно.</p><div class="glow"></div></div>
-    <div class="chap rv"><div class="shot" style="--x:40%;--y:72%;--s:240%" role="img" aria-label="Монитор"></div><span class="k">Монитор</span><div class="num" data-count="320">320<small> Гц</small></div><h3>Lenovo Legion 24,5″</h3><p>Каждый кадр видно. Видишь соперника раньше, чем он тебя.</p><div class="glow"></div></div>
-    <div class="chap rv"><div class="shot" style="--x:76%;--y:58%;--s:420%" role="img" aria-label="Процессор"></div><span class="k">Процессор</span><div class="num">7500F</div><h3>Ryzen 5 + DDR5</h3><p>Шесть ядер Zen 4 и память 5600 МГц, без просадок в онлайн-играх. Платформа AM5 рассчитана на апгрейд.</p><div class="glow"></div></div>
-    <div class="chap rv"><div class="shot" style="--x:22%;--y:96%;--s:210%" role="img" aria-label="В коробке"></div><span class="k">В коробке</span><div class="num">Всё<small> сразу</small></div><h3>Включил и играешь</h3><p>Механическая клавиатура Ajazz, беспроводные мышь и наушники Aula, коврик. Windows 11 Pro и Office уже стоят.</p><div class="glow"></div></div>
-    <div class="chap rv" id="instChap"><div class="shot" style="--x:50%;--y:50%;--s:100%" role="img" aria-label="Рассрочка Kaspi 0-0-24"></div><span class="k">Рассрочка Kaspi 0-0-24</span><div class="num" data-count="33710" style="font-size:clamp(52px,16vw,96px)">33 710<small> ₸/мес</small></div><h3>0 ₸ сейчас</h3><p>24 месяца без переплат по акции, до 2 декабря.</p><div class="glow"></div></div>
-  </div>
-
-  <div class="grp rv" style="margin-top:14px"><div class="grp-h"><b>Цвет корпуса</b></div><div class="sw" id="colors"></div></div>
-
-  <section id="video" class="rv" style="padding-top:18px">
+  <section id="video" style="padding-top:18px">
     <h2>Видеообзор</h2>
     <button type="button" class="yt" id="yt" data-id="ydzhvLM9QGY" aria-label="Смотреть видеообзор">
       <img src="https://i.ytimg.com/vi/ydzhvLM9QGY/hqdefault.jpg" alt="" loading="lazy">
@@ -260,7 +381,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </button>
   </section>
 
-  <section id="build" class="rv">
+  <section id="build">
     <h2>Комплектация</h2>
     <p class="lead">Уже подобрана под игры — менять ничего не нужно. Хочешь мощнее или дешевле — нажми «Изменить».</p>
     <ul class="spec" id="spec"></ul>
@@ -271,20 +392,20 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </div>
   </section>
 
-  <section class="rv">
+  <section>
     <h2>Сколько FPS</h2>
     <p class="lead">С выбранной видеокартой, Full HD (1920×1080). <b id="fpsGpu" style="color:var(--fg)">RTX 5060</b></p>
     <div class="fps" id="fps"></div>
     <p class="note">Ориентир по нашим сборкам и открытым тестам: высокие настройки, в онлайн-играх — соревновательные. Точные цифры зависят от карты, патча и настроек.</p>
   </section>
 
-  <section class="rv">
+  <section>
     <h2>Кому подойдёт</h2>
     <div class="fit" id="fit"></div>
   </section>
 
 
-  <section id="order" class="rv z">
+  <section id="order">
     <div class="sum">
       <div class="row"><span class="l">Наличные, перевод, Kaspi удалённо</span><span class="big" id="sumCash">685 000 ₸</span></div>
       <div class="row" style="margin-top:10px"><span class="l">Рассрочка Kaspi 0-0-24</span><span class="big" id="sumKaspi" style="font-size:22px">809 000 ₸</span></div>
@@ -305,7 +426,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </div>
   </section>
 
-  <section class="rv">
+  <section>
     <h2>Что ты получаешь за 685 000 ₸</h2>
     <ul class="value" style="margin-bottom:26px">
       <li>Компьютер, монитор 320 Гц, клавиатура, мышь, наушники и коврик — всё сразу</li>
@@ -324,7 +445,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </div>
   </section>
 
-  <section class="rv">
+  <section>
     <h2>Как это работает</h2>
     <ol class="steps">
       <li><p><b>Собираешь комплект здесь</b> или сразу берёшь стандартный.</p></li>
@@ -334,7 +455,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
     </ol>
   </section>
 
-  <section class="rv">
+  <section>
     <h2>Вопросы</h2>
     <details><summary>Как работает рассрочка?</summary><p>Через Kaspi на 24 месяца, первый взнос 0 ₸. Стандартный комплект в рассрочку — 809 000 ₸, платёж около 33 710 ₸ в месяц. Точную сумму покажет Kaspi при оформлении.</p></details>
     <details><summary>Сколько ждать?</summary><p>Стандартный комплект по Алматы — обычно 1–2 дня. С изменениями или в другой город — менеджер назовёт точный срок.</p></details>
@@ -412,7 +533,7 @@ function renderGroups(){
 function renderFps(){var g=opt(GROUPS[1],S.gpu),c=opt(GROUPS[2],S.cpu);var cf=g.k<1?0.85+0.15*g.k:Math.min(g.k,1.05);var mx=0;
   var rows=GAMES.map(function(x){var v=x.f*((1-x.cpu)*g.k+x.cpu*cf)*(1+(c.c-1)*x.cpu*0.8);v=Math.round(v/5)*5;mx=Math.max(mx,v);return [x.n,v]});
   document.getElementById('fpsGpu').textContent=g.n+' + '+c.n;
-  document.getElementById('fps').innerHTML=rows.map(function(r){return '<div class="fr"><b>'+r[0]+'</b><div class="bar"><i style="--w:'+Math.max(6,r[1]/Math.max(mx,1)*100)+'%"></i></div><span>'+r[1]+'</span></div>'}).join('')}
+  document.getElementById('fps').innerHTML=rows.map(function(r){return '<div class="fr"><b>'+r[0]+'</b><div class="bar"><i style="width:'+Math.max(6,r[1]/Math.max(mx,1)*100)+'%"></i></div><span>'+r[1]+'</span></div>'}).join('')}
 function renderFit(){var g=S.gpu;var t;
   if(g==='5050')t=[['CS2, Valorant, Dota 2','200+ FPS в соревновательных играх — монитор 200–320 Гц раскрывается.'],['Учёба и работа','Офис, браузер, монтаж простых роликов.'],['Если бюджет важнее графики','Тяжёлые новинки — на средних настройках.']];
   else if(g==='5060')t=[['🎯 Играешь в CS2','Хочешь апнуть 10-й лвл на FACEIT: монитор 320 Гц и 300+ FPS — всё, чтобы спокойно расти.'],['🤝 Не разбираешься в ПК','Хочешь взять всё новое, чтобы всё тянуло и не париться. Мы уже подобрали, собрали и проверили.'],['🔧 Планируешь апгрейд','Идеальная база: потом можно добавить память, поставить видеокарту мощнее и другие детали — всё с запасом.']];
@@ -484,7 +605,6 @@ var wasOn=null;function tick(){var on=giftOn(),t=mmss(giftLeft());
 document.querySelectorAll('input[name=gift]').forEach(function(r){r.addEventListener('change',renderTotals)});
 setInterval(tick,1000);
 /* рассрочка: окна акции Kaspi 0-0-24 (меняй даты здесь) */
-(function(){var c=document.getElementById('instChap');if(c&&new Date()>new Date('2026-12-02T23:59:59+05:00'))c.remove()})();
 var INST_FROM=new Date('2026-11-26T00:00:00+05:00'),INST_TO=new Date('2026-12-02T23:59:59+05:00');
 (function(){var n=new Date(),el=document.getElementById('instLine');
   if(n<INST_FROM){el.textContent='Рассрочка Kaspi 0-0-24: с 26 ноября по 2 декабря';el.hidden=false}
@@ -499,25 +619,110 @@ b.addEventListener('click',function(){var open=c.hidden;c.hidden=!open;b.setAttr
 try{if(typeof isStd==='function'&&!isStd()){c.hidden=false;b.setAttribute('aria-expanded','true');b.textContent='Свернуть настройки'}}catch(e){}})();</script>
 <script>(function(){
 var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-/* stagger children of grids */
-document.querySelectorAll('.why>div,.value li,.fit>div,.steps li,details').forEach(function(el,i){el.classList.add('rv');el.style.setProperty('--d',((i%6)*0.08)+'s')});
-function staggerRows(root,sel){root.querySelectorAll(sel).forEach(function(el,i){el.style.transitionDelay=(i*0.06)+'s'})}
-var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var t=e.target;t.classList.add('in');
-  if(t.id==='fps'||t.id==='spec')staggerRows(t,t.id==='fps'?'.fr':'li');
-  var n=t.querySelector&&t.querySelector('[data-count]');if(n&&!n.dataset.done&&!RM){n.dataset.done=1;countUp(n)}
-  io.unobserve(t)})},{threshold:.18,rootMargin:'0px 0px -8% 0px'});
-function watch(){document.querySelectorAll('.rv:not(.in),#fps:not(.in),#spec:not(.in)').forEach(function(el){io.observe(el)})}
-watch();
-/* re-run when configurator re-renders spec/fps: show immediately */
-['fps','spec','fit'].forEach(function(id){var el=document.getElementById(id);if(!el)return;new MutationObserver(function(){if(el.classList.contains('in')||el.closest('.in')){el.classList.add('in');el.querySelectorAll('.rv').forEach(function(c){c.classList.add('in')})}}).observe(el,{childList:true})});
-function countUp(n){var to=+n.dataset.count,sm=n.querySelector('small'),smH=sm?sm.outerHTML:'',t0=null,D=1400;
-  function f(ts){if(!t0)t0=ts;var k=Math.min(1,(ts-t0)/D);k=1-Math.pow(1-k,3);n.innerHTML=Math.round(to*k).toLocaleString('ru-RU').replace(/,/g,' ')+smH;if(k<1)requestAnimationFrame(f)}
-  requestAnimationFrame(f)}
-/* progress bar + hero photo zoom */
-var prog=document.getElementById('prog'),ph=document.getElementById('photo'),tk=false;
-function onS(){tk=false;var h=document.documentElement,y=h.scrollTop||document.body.scrollTop,m=h.scrollHeight-h.clientHeight;prog.style.transform='scaleX('+(m>0?y/m:0)+')';
-  if(!RM&&ph)ph.style.setProperty('--ps',(1+Math.min(y,600)/600*0.12).toFixed(3))}
-addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(onS)}},{passive:true});onS();
+function $(id){return document.getElementById(id)}
+function cl(x){return x<0?0:x>1?1:x}
+function ease(x){x=cl(x);return x*x*(3-2*x)}
+function seg(p,a,b){return cl((p-a)/(b-a))}
+var VH=innerHeight,VW=innerWidth;
+/* ---------- hero layers ---------- */
+var R=1;function rnd(){R=(R*16807)%2147483647;return R/2147483647}
+function ridge(seed,base,amp,step,rough){R=seed;var y=base,d='M0 1200 L0 '+base;var pts=[];
+  for(var x=0;x<=1000;x+=step){y+=(rnd()-.5)*rough;y+= (base-y)*.18;var pk=Math.sin(x/1000*Math.PI*(2+seed%3))*amp;pts.push([x,y-pk-rnd()*amp*.25])}
+  pts.forEach(function(p){d+=' L'+p[0]+' '+p[1].toFixed(1)});return d+' L1000 1200 Z'}
+function pines(seed,base,n,h){R=seed;var d='';for(var i=0;i<n;i++){var x=rnd()*1040-20,hh=h*(.55+rnd()*.7),w=hh*.32,b=base+rnd()*24;
+  d+='M'+(x-w).toFixed(1)+' '+b+' L'+x.toFixed(1)+' '+(b-hh).toFixed(1)+' L'+(x+w).toFixed(1)+' '+b+' Z '}return d}
+function svg(inner){return '<svg viewBox="0 0 1000 1200" preserveAspectRatio="xMidYMax slice" style="height:100%">'+inner+'</svg>'}
+$('lFar').innerHTML=svg('<path d="'+ridge(7,400,95,25,46)+'" fill="#7a3f6e"/><path d="'+ridge(11,440,50,18,30)+'" fill="#5e3260" opacity=".9"/>');
+var city='';R=5;for(var i=0;i<90;i++)city+='<circle cx="'+(rnd()*1000).toFixed(0)+'" cy="'+(478+rnd()*30).toFixed(0)+'" r="'+(rnd()*1.6+.6).toFixed(1)+'" fill="'+(rnd()>.5?'#ffd59a':'#ffb06b')+'"/>';
+$('lMid').innerHTML=svg('<path d="'+ridge(23,470,60,14,34)+'" fill="#3b2245"/>'+city);
+$('lNear').innerHTML=svg('<path d="'+ridge(41,540,26,10,22)+'" fill="#16151f"/><path d="'+pines(3,548,46,150)+'" fill="#16151f"/>');
+var st='';R=9;for(i=0;i<70;i++)st+='<i style="left:'+(rnd()*100).toFixed(1)+'%;top:'+(rnd()*55).toFixed(1)+'%;animation-delay:-'+(rnd()*3).toFixed(1)+'s;opacity:'+(.4+rnd()*.6).toFixed(2)+'"></i>';$('stars').innerHTML=st;
+/* ---------- fps cards ---------- */
+var G=[['CS2','соревновательные',300,'linear-gradient(155deg,#f29d38 0%,#8a3b12 55%,#2a1208 100%)'],['Valorant','соревновательные',420,'linear-gradient(155deg,#ff4655 0%,#7a1428 55%,#1e0910 100%)'],
+ ['Dota 2','высокие',200,'linear-gradient(155deg,#c8452f 0%,#5e1810 55%,#1a0806 100%)'],['Fortnite','высокие',190,'linear-gradient(155deg,#8e6bff 0%,#2f4bd8 55%,#0d1240 100%)'],
+ ['PUBG','высокие',165,'linear-gradient(155deg,#e0a21a 0%,#6b4a08 55%,#1f1503 100%)'],['GTA V','высокие',150,'linear-gradient(155deg,#3fb56b 0%,#145a32 55%,#06190e 100%)'],['Cyberpunk 2077','высокие + DLSS',85,'linear-gradient(155deg,#e8d81a 0%,#0e8c96 55%,#04232a 100%)']];
+$('row').innerHTML=G.map(function(g){return '<div class="gc" style="--g:'+g[3]+'"><div><div class="gn">'+g[0]+'</div><div class="gt">'+g[1]+' настройки</div></div><div><div class="fv" data-t="'+g[2]+'">0</div><div class="fu">FPS</div><div class="mt"><i></i></div></div></div>'}).join('');
+var cards=[].slice.call(document.querySelectorAll('.gc'));
+/* ---------- tour camera ---------- */
+var cam=$('cam'),hs=[].slice.call(document.querySelectorAll('.hs')),caps=[].slice.call(document.querySelectorAll('#cap .c')),dots=[].slice.call(document.querySelectorAll('#steps i'));
+var K=[{x:.47,y:.62,z:.92},{x:.765,y:.64,z:.42},{x:.414,y:.53,z:.5},{x:.40,y:.80,z:.8}];
+function base(){return Math.min(VW,VH*1.15)}
+/* ---------- box ---------- */
+var items=[].slice.call(document.querySelectorAll('.it'));
+/* ---------- price ---------- */
+var INST_TO=new Date('2026-12-02T23:59:59+05:00');
+$('pMo').innerHTML=new Date()<=INST_TO?'или ≈ 33 710 ₸/мес<span>Рассрочка Kaspi 0-0-24 · 0 ₸ сейчас · до 2 декабря</span>':'наличные, перевод или Kaspi<span>Гарантия 12 месяцев · проверка при получении</span>';
+function prog(el){var r=el.getBoundingClientRect();return cl(-r.top/(r.height-VH))}
+var last=-1;
+function frame(){
+  var y=scrollY;
+  /* page progress */
+  var m=document.documentElement.scrollHeight-VH;$('prog').style.transform='scaleX('+(m>0?y/m:0)+')';
+  /* hero */
+  var hp=prog($('hero'));
+  if(hp<1){
+    $('lFar').style.transform='translate3d(0,'+(-hp*18)+'vh,0)';
+    $('lMid').style.transform='translate3d(0,'+(-hp*48)+'vh,0)';
+    $('lNear').style.transform='translate3d(0,'+(-Math.pow(hp,1.7)*112)+'vh,0)';
+    $('hTitle').style.transform='translate3d(0,'+(-hp*14)+'vh,0) scale('+(1-hp*.12)+')';
+    $('hTitle').style.opacity=1-seg(hp,.45,.7);
+    $('sun').style.transform='translate3d(0,'+(hp*28)+'vh,0)';
+    $('stars').style.opacity=seg(hp,.05,.45);
+    $('hHint').style.opacity=1-seg(hp,0,.12);
+    var lp=seg(hp,.62,.82);$('hLine').style.opacity=lp;$('hLine').style.transform='translate3d(0,'+((1-lp)*30)+'px,0)';
+  }
+  $('topbar').classList.toggle('solid',hp>.75);
+  document.querySelector('.sticky').classList.toggle('on',$('price').getBoundingClientRect().bottom<VH*.6);
+  /* tour */
+  var tr=$('tour').getBoundingClientRect();
+  if(tr.top<VH&&tr.bottom>0){
+    var tp=prog($('tour')),s=Math.min(tp*3.6,3),i=Math.floor(s),t=s-i,a=K[i],b=K[Math.min(i+1,3)],e=ease(seg(t,.5,1));
+    var x=a.x+(b.x-a.x)*e,yy=a.y+(b.y-a.y)*e,z=a.z+(b.z-a.z)*e;
+    var w=base(),S=1/z,h=w*.75;
+    cam.style.width=w+'px';
+    cam.style.transform='translate(-50%,-50%) translate('+(-(x-.5)*w*S)+'px,'+(-(yy-.5)*h*S)+'px) scale('+S+')';
+    cam.style.setProperty('--is',(1/S).toFixed(3));
+    var act=t<.75?i:Math.min(i+1,3);if(tp>=.999)act=3;
+    if(act!==last){last=act;hs.forEach(function(el){el.classList.toggle('on',+el.dataset.s===act)});caps.forEach(function(el){el.classList.toggle('on',+el.dataset.s===act)});dots.forEach(function(el,k){el.classList.toggle('on',k===act)})}
+  }
+  /* fps row */
+  var fr=$('fpsT').getBoundingClientRect();
+  if(fr.top<VH&&fr.bottom>0){var fp=prog($('fpsT')),row=$('row'),over=row.scrollWidth-VW;
+    row.style.transform='translate3d('+(-fp*over)+'px,0,0)';
+    cards.forEach(function(c){var r=c.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-VW/2)/VW,f=ease(1-d*1.5),v=c.querySelector('.fv');
+      v.textContent=Math.round(+v.dataset.t*f/5)*5;c.querySelector('.mt i').style.setProperty('--f',f.toFixed(3));c.style.transform='scale('+(.9+.1*f)+')';c.style.opacity=.45+.55*f})}
+  /* box */
+  var br=$('box').getBoundingClientRect();
+  if(br.top<VH&&br.bottom>0){var bp=prog($('box'));
+    items.forEach(function(el,k){var f=ease(seg(bp,k*.085,k*.085+.2)),dx=(k%2?1:-1)*(1-f)*70;el.style.opacity=f;el.style.transform='translate3d('+dx+'px,'+((1-f)*40)+'px,0) rotate('+((1-f)*(k%2?6:-6))+'deg)'})}
+  /* price */
+  var pr=$('price').getBoundingClientRect();
+  if(pr.top<VH&&pr.bottom>0){var pp=prog($('price')),a1=ease(seg(pp,0,.4));
+    $('pBig').style.transform='scale('+(1.7-.7*a1)+')';$('pBig').style.filter='blur('+((1-a1)*14).toFixed(1)+'px)';$('pBig').style.opacity=a1;
+    var a2=ease(seg(pp,.38,.58));$('pMo').style.opacity=a2;$('pMo').style.transform='translateY('+((1-a2)*20)+'px)';
+    var a3=ease(seg(pp,.52,.72));$('pCta').style.opacity=a3;$('pCta').style.transform='translateY('+((1-a3)*20)+'px)';$('pCta').style.pointerEvents=a3>.5?'auto':'none'}
+}
+var tk=false;function req(){if(!tk){tk=true;requestAnimationFrame(function(){tk=false;frame()})}}
+addEventListener('scroll',req,{passive:true});
+addEventListener('resize',function(){VH=innerHeight;VW=innerWidth;req()});
+/* ---------- hz canvases ---------- */
+var cvs=[].slice.call(document.querySelectorAll('canvas[data-hz]')),running=false;
+function sizeC(){cvs.forEach(function(c){var r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d})}
+function drawHz(ts){cvs.forEach(function(c){var g=c.getContext('2d'),W=c.width,H=c.height,hz=+c.dataset.hz,dt=1000/hz,n=Math.floor(50/dt)+1;g.clearRect(0,0,W,H);
+  g.strokeStyle='rgba(255,255,255,.06)';for(var x=0;x<W;x+=W/12){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+  for(var k=n-1;k>=0;k--){var tt=Math.floor((ts-k*dt)/dt)*dt,ph=(tt%900)/900,px=(ph<.5?ph*2:2-ph*2);px=.08+px*.84;
+    var a=k===0?1:.65*(1-k/n)+.1;g.fillStyle=hz>100?'rgba(240,195,154,'+a+')':'rgba(255,92,168,'+a+')';
+    var bw=W*.014,bh=H*.62;g.beginPath();g.roundRect?g.roundRect(px*W-bw/2,(H-bh)/2,bw,bh,bw/2):g.rect(px*W-bw/2,(H-bh)/2,bw,bh);g.fill()}
+  g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=2;var cx=W/2,cy=H/2;g.beginPath();g.moveTo(cx-10,cy);g.lineTo(cx+10,cy);g.moveTo(cx,cy-10);g.lineTo(cx,cy+10);g.stroke()});
+  if(running)requestAnimationFrame(drawHz)}
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.target.id==='hz'){var was=running;running=e.isIntersecting&&!RM;if(running&&!was){sizeC();requestAnimationFrame(drawHz)}if(RM&&e.isIntersecting){sizeC();drawHz(700)}}})},{threshold:0});
+io.observe($('hz'));addEventListener('resize',sizeC);
+/* ---------- reveal for the rest ---------- */
+document.querySelectorAll('.w section,.why>div,.value li,.fit>div,.steps li,details,.lane').forEach(function(el,k){el.classList.add('rv');el.style.setProperty('--d',((k%5)*.07)+'s')});
+var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io2.unobserve(e.target)}})},{threshold:.12});
+document.querySelectorAll('.rv').forEach(function(el){io2.observe(el)});
+frame();
 })();</script>
+
 </body>
 </html>
