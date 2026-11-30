@@ -772,7 +772,7 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   subCol('pre',col('leads').where('pre','==',true).limit(500),a=>S.pre=a.filter(x=>x.pre));
   subCol('stock',col('stock'),a=>{S.blanks=a.filter(x=>x.kind==='blank').sort((x,y)=>(+y.n||0)-(+x.n||0));S.stock=a.filter(x=>x.kind!=='blank').sort((x,y)=>(x.cat||'').localeCompare(y.cat||'','ru')||(x.name||'').localeCompare(y.name||'','ru'))});
   subCol('kits',col('kits'),a=>S.kits=a);
-  subCol('upgrades',col('upgrades'),a=>S.upgrades=a.sort((x,y)=>(x.order??999)-(y.order??999)));
+  subCol('upgrades',col('upgrades'),a=>{S.upgrades=a.sort((x,y)=>(x.order??999)-(y.order??999));setTimeout(seedUps,2000)});
   subCol('chat',col('chat').orderBy('at','desc').limit(150),a=>S.chat=a.reverse());
   subCol('mchat',col('mchat').orderBy('at','desc').limit(150),a=>S.mchat=a.reverse());
   doc('config/main').onSnapshot(s=>{if(s.exists)S.config={...S.config,...s.data()};schedulePaint()},()=>{});
@@ -793,6 +793,13 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   }
   paint();
 }
+/* разовое добавление апгрейдов, которые Адиль попросил внести (делает первый зашедший админ) */
+const SEED_UPS=[{id:'up-9600x',name:'Ryzen 5 9600X',group:'Процессор и охлаждение',price:65000,priceInst:null,order:5.5}];
+let seedBusy=false;
+async function seedUps(){if(seedBusy||!S.isAdmin||S.viewAs||!S.ready||!S.upgrades.length)return;seedBusy=true;
+  try{for(const u of SEED_UPS){let done=false;try{done=localStorage.getItem('teb.seed.'+u.id)==='1'}catch(e){}
+    if(done||S.upgrades.some(x=>x.id===u.id||String(x.name||'').toLowerCase().includes(u.name.toLowerCase().split(' ').pop())))continue;
+    const {id,...data}=u;if(await put(doc('upgrades/'+id),data)){try{localStorage.setItem('teb.seed.'+id,'1')}catch(e){}}}}finally{seedBusy=false}}
 let paintQ=false;
 function schedulePaint(){if(paintQ)return;paintQ=true;requestAnimationFrame(()=>{paintQ=false;paint()})}
 
