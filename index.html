@@ -2592,6 +2592,11 @@ const almDue=o=>o.almStop?(+o.cash||0):(isCOD(o)?dueOf(o):0);
 const almTel=p=>telHref(p);
 function almGmaps(seq){const pts=seq.map(almGeo).filter(Boolean);if(!pts.length)return'';const st=ALM.depot||ALM_DEPOT_DEF;const f=p=>p.lat.toFixed(6)+','+p.lng.toFixed(6);
   return 'https://yandex.kz/maps/?mode=routes&rtt=auto&rtext='+[st,...pts,st].map(f).join('~')}
+async function almSetWarned(o,on){if(!o)return;if(!!o.almWarned===!!on)return;
+  if(!await upd(almRef(o),{almWarned:on?Date.now():null}))return;
+  const url=S.config.relayUrl;if(!url||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return;
+  try{const token=await firebase.auth().currentUser.getIdToken();
+   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_warn',id:o.id,warned:!!on,custom:!!o.almStop})})}catch(e){}}
 const almPhones=()=>{try{return JSON.parse(localStorage.getItem('teb.alm.phones')||'{}')}catch(e){return {}}};
 const almCPhone=c=>((S.team.find(m=>m.id===c.id)||{}).phone)||almPhones()[c.id]||'';
 const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='8')d='7'+d.slice(1);if(d.length===10)d='7'+d;return d};
@@ -2606,7 +2611,6 @@ function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||a
    o.address?`📍 Адрес: ${o.address}`:'',pay,'',
    'Пожалуйста, будьте на связи. Спасибо, что выбрали TEB GAMING! 🙏'].filter((x,k,a)=>x!==''||(a[k-1]!==''&&k>0)).join('\n')}
 const almWaLink=(o,c)=>{const n=waNum(o.phone);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(almClientMsg(o,c)):''};
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-warn]');if(a){const o=almFind(a.dataset.warn);if(o&&!o.almWarned)upd(almRef(o),{almWarned:Date.now()})}});
 const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c?`<button class="chip sm" data-act="almText" data-id="${esc(o.id)}" data-c="${esc(c.id)}">💬 Текст клиенту</button>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
 const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
@@ -2705,10 +2709,10 @@ SHEET.almtext=({id,c})=>{const o=almFind(id);const cr=almMembers().find(m=>m.id=
    ${o.phone?'':'<div class="small muted">У заказа нет телефона клиента — можно только скопировать.</div>'}
    <div class="row-actions"><button class="btn" data-act="almCopyText" data-id="${esc(id)}">📋 Скопировать</button>${o.phone?`<button class="btn primary" data-act="almWaText" data-id="${esc(id)}">💬 Открыть в WhatsApp</button>`:''}</div></div>`};
 ACT.almCopyText=async d=>{const t=$('#at-t');if(!t)return;try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();try{document.execCommand('copy')}catch(e2){}}
-  const o=almFind(d.id);if(o&&!o.almWarned)upd(almRef(o),{almWarned:Date.now()});toast('Скопировано')};
+  almSetWarned(almFind(d.id),true);toast('Скопировано')};
 ACT.almWaText=d=>{const t=$('#at-t'),o=almFind(d.id);if(!t||!o)return;const n=waNum(o.phone);if(!n)return toast('Нет телефона клиента');
-  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t.value),'_blank','noopener');if(!o.almWarned)upd(almRef(o),{almWarned:Date.now()})};
-ACT.almWarnTog=d=>{const o=almFind(d.id);if(o)upd(almRef(o),{almWarned:o.almWarned?null:Date.now()})};
+  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t.value),'_blank','noopener');almSetWarned(o,true)};
+ACT.almWarnTog=d=>{const o=almFind(d.id);if(o)almSetWarned(o,!o.almWarned)};
 ACT.almCPhone=d=>openSheet('almcphone',d.id);
 SHEET.almcphone=id=>{const m=almMembers().find(x=>x.id===id);if(!m)return null;
   return `${head('Номер курьера '+esc(m.name),'сохранится на этом устройстве')}<form class="form" data-form="almcphone" data-id="${esc(id)}">
