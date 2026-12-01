@@ -2500,7 +2500,9 @@ const almSaveExtra=()=>{try{localStorage.setItem('teb.alm.extra',JSON.stringify(
 const almIsExtra=o=>!!almExtra()[o.id];
 const almDone=o=>['delivered','shipped'].includes(o.stage);
 const almDayKey=()=>ALM.day==='tomorrow'?addDays(todayKey(),1):todayKey();
+const almManual=()=>{try{return localStorage.getItem('teb.alm.auto')!=='1'}catch(e){return true}};
 function almStops(){const t=todayKey(),tm=addDays(t,1);const ex=almExtra();
+  if(almManual())return S.orders.filter(o=>ex[o.id]===(ALM.day==='tomorrow'?tm:t));
   const all=S.orders.filter(o=>almEligible(o)||ex[o.id]);
   return all.filter(o=>{if(ex[o.id])return ALM.day==='all'||ex[o.id]===(ALM.day==='tomorrow'?tm:t);
     const d=almDayOf(o);return ALM.day==='all'?true:ALM.day==='nodate'?!d:ALM.day==='tomorrow'?d===tm:(!d||d<=t)})}
@@ -2594,19 +2596,21 @@ VIEW.alm=()=>{
     return `<div class="section-h"><h2>Мой маршрут</h2></div>
     ${mine.length?`${link?`<a class="btn primary" href="${link}" target="_blank" rel="noopener" style="margin:6px 0">🧭 Открыть маршрут в картах</a>`:''}<div class="almlist">${mine.map((o,i)=>almStopRow(o,i+1,ALM_COL[0])).join('')}</div>`:'<div class="panel empty">Маршрут на сегодня пока не назначен. Админ закрепит заказы за вами.</div>'}`}
   const C=almCurrent();ALM.cur=C;const t=todayKey();
-  const cnt=k=>S.orders.filter(almEligible).filter(o=>k==='today'?almDayOf(o)===t:k==='tomorrow'?almDayOf(o)===addDays(t,1):k==='nodate'?!almDayOf(o):true).length;
-  const days=[['today','Сегодня'],['tomorrow','Завтра'],['nodate','Без даты'],['all','Все']];
+  const cnt=k=>almManual()?S.orders.filter(o=>almExtra()[o.id]===(k==='tomorrow'?addDays(t,1):t)).length:S.orders.filter(almEligible).filter(o=>k==='today'?almDayOf(o)===t:k==='tomorrow'?almDayOf(o)===addDays(t,1):k==='nodate'?!almDayOf(o):true).length;
+  const man=almManual();const days=man?[['today','Сегодня'],['tomorrow','Завтра']]:[['today','Сегодня'],['tomorrow','Завтра'],['nodate','Без даты'],['all','Все']];
   const mem=almMembers();const sel=almSel();
   const km=C.plan.routes.reduce((a,x)=>a+x.km,0);
   return `<div class="section-h"><h2>Доставка Алматы</h2><span class="spacer"></span><span class="pill">${C.stops.length} зак.</span></div>
   <div class="chips">${days.map(([k,t0])=>`<button class="chip" data-act="almDay" data-v="${k}" aria-pressed="${ALM.day===k}">${t0} · ${cnt(k)}</button>`).join('')}</div>
   <form class="almadd" data-form="almAdd"><input class="inp" id="almNum" name="num" data-keep inputmode="text" placeholder="№ заказа или телефон — добавить в план (можно выполненный, для замены)" autocomplete="off"><button class="btn" type="submit">+ Добавить</button></form>
+  <div class="chips"><button class="chip" data-act="almMode" aria-pressed="${!man}">📋 Авто-список всех заказов</button>${C.stops.length?'<button class="chip" data-act="almClear">🗑 Очистить план</button>':''}</div>
+  ${man&&!C.stops.length?'<div class="panel empty">План пустой. Впиши номера заказов выше — они появятся здесь и на карте.</div>':''}
   <div class="eyebrow" style="margin-top:10px">Кто на смене</div>
   <div class="chips">${mem.map(m=>`<button class="chip" data-act="almCour" data-v="${esc(m.id)}" aria-pressed="${sel.includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>
   ${ALM.pick?`<div class="panel" style="border-color:var(--accent)">Нажми на карте место для заказа №${esc((S.orders.find(o=>o.id===ALM.pick)||{}).num||'')}. <button class="btn sm" data-act="almPickOff">Отмена</button></div>`:''}
   <div id="almMapHost" class="almmap"></div>
   ${ALM.ok===false?'<div class="small muted">Карта не загрузилась (нет интернета или заблокирован сервер карт) — списки ниже работают.</div>':''}
-  ${!C.stops.length?'<div class="panel empty">Нет доставок по Алматы на этот день. Самовывоз, Заммлер и межгород сюда не попадают.</div>':''}
+  ${!C.stops.length&&!man?'<div class="panel empty">Нет доставок по Алматы на этот день. Самовывоз, Заммлер и межгород сюда не попадают.</div>':''}
   ${C.stops.length&&!C.couriers.length?'<div class="panel empty">Выбери курьеров на смене — я разложу заказы по направлениям и сделаю попутный лист.</div>':''}
   ${C.plan.routes.map((x,i)=>{const col=ALM_COL[i%ALM_COL.length];const link=almGmaps(x.seq);
     return `<div class="panel almroute"><div class="section-h"><span class="almdot" style="background:${col}"></span><h2>${esc(x.c.name)}</h2><span class="spacer"></span><span class="pill">${x.seq.length} зак. · ≈${(x.km*1.35).toFixed(1)} км</span></div>
@@ -2652,6 +2656,8 @@ ACT.almPick=d=>{ALM.pick=d.id;paint();window.scrollTo(0,0)};
 ACT.almPickOff=()=>{ALM.pick=null;paint()};
 ACT.almRetry=d=>{ALM.tried[d.id]=0;const o=S.orders.find(x=>x.id===d.id);if(o)upd(doc('orders/'+o.id),{geo:null}).then(()=>{ALM.q.push(d.id);almQueue();toast('Ищу адрес…')})};
 ACT.almFocus=d=>{const o=S.orders.find(x=>x.id===d.id);const g=o&&almGeo(o);if(g&&ALM.map){ALM.map.setView([g.lat,g.lng],15);window.scrollTo(0,0)}};
+ACT.almMode=()=>{try{localStorage.setItem('teb.alm.auto',almManual()?'1':'0')}catch(e){}ALM.ov={};if(ALM.day==='nodate'||ALM.day==='all')ALM.day='today';paint()};
+ACT.almClear=()=>{const ex=almExtra();const k=ALM.day==='tomorrow'?addDays(todayKey(),1):todayKey();Object.keys(ex).forEach(id=>{if(ex[id]===k)delete ex[id]});almSaveExtra();ALM.ov={};paint();toast('План очищен')};
 ACT.almDelExtra=d=>{delete almExtra()[d.id];almSaveExtra();paint()};
 ACT.almEditAddr=d=>openSheet('almaddr',d.id);
 SHEET.almaddr=id=>{const o=S.orders.find(x=>x.id===id);if(!o)return null;
