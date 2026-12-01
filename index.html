@@ -2516,10 +2516,15 @@ function almOrderStops(stops,start){
   const seq=[];let cur=start;
   Object.keys(groups).map(Number).sort((a,b)=>a-b).forEach(h=>{const g=groups[h].slice();
     while(g.length){let bi=0,bd=1e9;g.forEach((o,i)=>{const d=almKm(cur,almGeo(o));if(d<bd){bd=d;bi=i}});const o=g.splice(bi,1)[0];seq.push(o);cur=almGeo(o)}});
-  free.forEach(o=>{let bi=seq.length,bd=1e9;for(let i=0;i<=seq.length;i++){const p=i?almGeo(seq[i-1]):start,n=i<seq.length?almGeo(seq[i]):null;
-    const d=almKm(p,almGeo(o))+(n?almKm(almGeo(o),n)-almKm(p,n):0);if(d<bd){bd=d;bi=i}}seq.splice(bi,0,o)});
+  free.forEach(o=>{let bi=seq.length,bd=1e9;for(let i=0;i<=seq.length;i++){const p=i?almGeo(seq[i-1]):start,n=i<seq.length?almGeo(seq[i]):start;
+    const d=almKm(p,almGeo(o))+almKm(almGeo(o),n)-almKm(p,n);if(d<bd){bd=d;bi=i}}seq.splice(bi,0,o)});
+  /* 2-opt: короче круг «офис → точки → офис», не ломая порядок окон времени */
+  const okOrder=q=>{let h=-1;for(const o of q){const x=almSlotH(o);if(x!=null){if(x<h)return false;h=x}}return true};
+  let imp=true,it=0;while(imp&&it++<40){imp=false;for(let i=0;i<seq.length-1;i++)for(let j=i+1;j<seq.length;j++){
+    const q=seq.slice(0,i).concat(seq.slice(i,j+1).reverse(),seq.slice(j+1));
+    if(okOrder(q)&&almRouteKm(q,start)<almRouteKm(seq,start)-.01){seq.splice(0,seq.length,...q);imp=true}}}
   return seq}
-function almRouteKm(seq,start){let km=0,p=start;seq.forEach(o=>{km+=almKm(p,almGeo(o));p=almGeo(o)});return km}
+function almRouteKm(seq,start){let km=0,p=start;seq.forEach(o=>{km+=almKm(p,almGeo(o));p=almGeo(o)});return km+almKm(p,start)}
 function almPlan(stops,couriers,start,ov){
   const k=couriers.length;if(!k)return{routes:[],rest:stops};
   const withG=stops.filter(almGeo),rest=stops.filter(o=>!almGeo(o));
@@ -2577,9 +2582,8 @@ function almCurrent(){const stops=almStops();const sel=almSel().filter(id=>almMe
   const plan=almPlan(stops,couriers,start,ALM.ov);return{stops,couriers,start,plan}}
 const almDue=o=>isCOD(o)?dueOf(o):0;
 const almTel=p=>telHref(p);
-function almGmaps(seq){const pts=seq.map(almGeo).filter(Boolean);if(!pts.length)return'';const f=p=>p.lat.toFixed(6)+','+p.lng.toFixed(6);
-  const dest=f(pts[pts.length-1]);const wp=pts.slice(0,-1).map(f).join('|');
-  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+dest+(wp?'&waypoints='+encodeURIComponent(wp):'')}
+function almGmaps(seq){const pts=seq.map(almGeo).filter(Boolean);if(!pts.length)return'';const st=ALM.depot||ALM_DEPOT_DEF;const f=p=>p.lat.toFixed(6)+','+p.lng.toFixed(6);
+  return 'https://yandex.kz/maps/?mode=routes&rtt=auto&rtext='+[st,...pts,st].map(f).join('~')}
 const almTools=(o,movers)=>`<div class="almmove">${movers||''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
 const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
@@ -2594,7 +2598,7 @@ VIEW.alm=()=>{
     const mine=S.orders.filter(o=>o.alm&&o.alm.by===me&&o.alm.day===t&&o.stage!=='cancelled'&&(almEligible(o)||o.alm.extra)).sort((a,b)=>(a.alm.seq||0)-(b.alm.seq||0));
     const link=almGmaps(mine);
     return `<div class="section-h"><h2>Мой маршрут</h2></div>
-    ${mine.length?`${link?`<a class="btn primary" href="${link}" target="_blank" rel="noopener" style="margin:6px 0">🧭 Открыть маршрут в картах</a>`:''}<div class="almlist">${mine.map((o,i)=>almStopRow(o,i+1,ALM_COL[0])).join('')}</div>`:'<div class="panel empty">Маршрут на сегодня пока не назначен. Админ закрепит заказы за вами.</div>'}`}
+    ${mine.length?`${link?`<a class="btn primary" href="${link}" target="_blank" rel="noopener" style="margin:6px 0">🧭 Маршрут в Яндекс Картах</a>`:''}<div class="almlist">${mine.map((o,i)=>almStopRow(o,i+1,ALM_COL[0])).join('')}</div>`:'<div class="panel empty">Маршрут на сегодня пока не назначен. Админ закрепит заказы за вами.</div>'}`}
   const C=almCurrent();ALM.cur=C;const t=todayKey();
   const cnt=k=>almManual()?S.orders.filter(o=>almExtra()[o.id]===(k==='tomorrow'?addDays(t,1):t)).length:S.orders.filter(almEligible).filter(o=>k==='today'?almDayOf(o)===t:k==='tomorrow'?almDayOf(o)===addDays(t,1):k==='nodate'?!almDayOf(o):true).length;
   const man=almManual();const days=man?[['today','Сегодня'],['tomorrow','Завтра']]:[['today','Сегодня'],['tomorrow','Завтра'],['nodate','Без даты'],['all','Все']];
@@ -2615,9 +2619,9 @@ VIEW.alm=()=>{
   ${C.plan.routes.map((x,i)=>{const col=ALM_COL[i%ALM_COL.length];const link=almGmaps(x.seq);
     return `<div class="panel almroute"><div class="section-h"><span class="almdot" style="background:${col}"></span><h2>${esc(x.c.name)}</h2><span class="spacer"></span><span class="pill">${x.seq.length} зак. · ≈${(x.km*1.35).toFixed(1)} км</span></div>
     <div class="almlist">${x.seq.length?x.seq.map((o,j)=>almStopRow(o,j+1,col)+almTools(o,C.couriers.filter(c=>c.id!==x.c.id).map(c=>`<button class="chip sm" data-act="almMove" data-id="${esc(o.id)}" data-to="${esc(c.id)}">→ ${esc(c.name)}</button>`).join(''))).join(''):'<div class="small muted">Заказов нет</div>'}</div>
-    ${x.seq.length?`<div class="row-actions">${link?`<a class="btn" href="${link}" target="_blank" rel="noopener">🧭 Маршрут</a>`:''}</div>`:''}</div>`}).join('')}
+    ${x.seq.length?`<div class="row-actions">${link?`<a class="btn" href="${link}" target="_blank" rel="noopener">🧭 Маршрут в Яндекс Картах</a>`:''}</div>`:''}</div>`}).join('')}
   ${C.plan.rest.length||(!C.couriers.length&&C.stops.length)?`<div class="section-h" style="margin-top:12px"><h2>${C.couriers.length?'Без точки на карте':'Заказы'}</h2></div><div class="almlist">${(C.couriers.length?C.plan.rest:C.stops).map(o=>almStopRow(o,0,'#8a8f98')+almTools(o,'')).join('')}</div>`:''}
-  ${C.couriers.length&&C.stops.length?`<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-act="almSave">✅ Закрепить за курьерами</button><button class="btn" data-act="almSend">📨 В чат курьеров</button><button class="btn" data-act="almReset">Пересчитать</button></div><div class="small muted">Всего ≈${(km*1.35).toFixed(1)} км. «Закрепить» — курьер увидит свой маршрут в этой вкладке. Любой заказ можно передать другому кнопкой «→ имя».</div>`:''}`};
+  ${C.couriers.length&&C.stops.length?`<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-act="almSave">✅ Закрепить за курьерами</button><button class="btn" data-act="almSend">📨 В чат курьеров</button><button class="btn" data-act="almReset">Пересчитать</button></div><div class="small muted">Всего ≈${(km*1.35).toFixed(1)} км с возвратом в офис. «Закрепить» — курьер увидит свой маршрут в этой вкладке. Любой заказ можно передать другому кнопкой «→ имя».</div>`:''}`};
 async function almLoadMap(){if(window.L)return true;return new Promise(res=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);
   const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>res(!!window.L);s.onerror=()=>res(false);document.head.appendChild(s)})}
 async function almMount(){
@@ -2640,7 +2644,7 @@ async function almMount(){
   const pts=[];
   L.marker([C.start.lat,C.start.lng],{icon:L.divIcon({className:'',html:'<div class="almdepot">🏢</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(ALM.layer);pts.push([C.start.lat,C.start.lng]);
   const colOf={};C.plan.routes.forEach((x,i)=>x.seq.forEach((o,j)=>colOf[o.id]={c:ALM_COL[i%ALM_COL.length],n:j+1,name:x.c.name}));
-  C.plan.routes.forEach((x,i)=>{const line=[[C.start.lat,C.start.lng],...x.seq.map(o=>[almGeo(o).lat,almGeo(o).lng])];if(line.length>1)L.polyline(line,{color:ALM_COL[i%ALM_COL.length],weight:3,opacity:.7,dashArray:'6 6'}).addTo(ALM.layer)});
+  C.plan.routes.forEach((x,i)=>{const line=[[C.start.lat,C.start.lng],...x.seq.map(o=>[almGeo(o).lat,almGeo(o).lng]),[C.start.lat,C.start.lng]];if(line.length>1)L.polyline(line,{color:ALM_COL[i%ALM_COL.length],weight:3,opacity:.7,dashArray:'6 6'}).addTo(ALM.layer)});
   C.stops.forEach(o=>{const g=almGeo(o);if(!g)return;const k=colOf[o.id]||{c:'#8a8f98',n:'·'};pts.push([g.lat,g.lng]);
     const mk=L.marker([g.lat,g.lng],{draggable:planner,icon:L.divIcon({className:'',html:`<div class="almpin ${almDone(o)?'green':'red'}" style="${g.approx?'border-style:dashed;':''}outline:3px solid ${k.c};outline-offset:0">${k.n}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(ALM.layer);
     mk.bindPopup(`<b>№${esc(o.num)}</b> ${esc(o.client||'')}<br>${esc(o.deliverySlot||'время не указано')}<br>${esc(o.address||'')}${g.approx?'<br><i>примерная точка — перетащи маркер</i>':''}${k.name?`<br>🚚 ${esc(k.name)}`:''}`);
@@ -2672,7 +2676,7 @@ ACT.almSend=async()=>{const C=ALM.cur;const url=S.config.relayUrl;if(!C||!C.cour
   if(!url||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return toast('Не подключена пересылка в Telegram');
   const routes=C.plan.routes.filter(x=>x.seq.length).map(x=>({name:x.c.name,ids:x.seq.map(o=>o.id),extra:x.seq.filter(almIsExtra).map(o=>o.id)}));if(!routes.length)return toast('Нет заказов');
   try{const token=await firebase.auth().currentUser.getIdToken();
-   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_routes',routes})});toast('Маршруты отправлены в чат курьеров')}catch(e){toast('Не отправилось')}};
+   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_routes',routes,depot:C.start})});toast('Маршруты отправлены в чат курьеров')}catch(e){toast('Не отправилось')}};
 
 ACT.fMoney=d=>{S.f.money=d.v;paint()};
 ACT.mRange=d=>{const R=moneyRange();S.f.mr=d.v==='custom'?{p:'custom',s:R.s,e:R.e}:{p:d.v};try{localStorage.setItem('teb.mr',JSON.stringify(S.f.mr))}catch(e){}paint()};
