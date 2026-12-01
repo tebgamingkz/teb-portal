@@ -2714,10 +2714,12 @@ ACT.almDepotReset=()=>{ALM.depot=ALM_DEPOT_DEF;try{localStorage.removeItem('teb.
 ACT.almText=d=>openSheet('almtext',{id:d.id,c:d.c});
 SHEET.almtext=({id,c})=>{const o=almFind(id);const cr=almMembers().find(m=>m.id===c);if(!o||!cr)return null;
   return `${head('Текст клиенту',`${almNum(o)} · ${esc(o.client||'')}`)}<div class="form">
+   ${o.phone?`<div class="panel" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:0"><div class="muted small">${esc(o.client||'Клиент')}</div><div style="font-weight:800;font-size:18px">${esc(o.phone)}</div></div><button class="btn sm" data-act="almCopyPhone" data-id="${esc(id)}">📋 Номер</button><a class="btn sm" href="${almTel(o.phone)}">📞</a></div>`:'<div class="small muted">⚠️ У заказа нет телефона клиента.</div>'}
    <div class="field"><label for="at-t">Сообщение (можно править)</label><textarea class="inp" id="at-t" rows="12" data-keep>${esc(almClientMsg(o,cr))}</textarea></div>
    ${almCPhone(cr)?'':`<div class="small muted">⚠️ Номер курьера не указан — впиши его кнопкой в карточке курьера, и текст обновится.</div>`}
    ${o.phone?'':'<div class="small muted">У заказа нет телефона клиента — можно только скопировать.</div>'}
    <div class="row-actions"><button class="btn" data-act="almCopyText" data-id="${esc(id)}">📋 Скопировать</button>${o.phone?`<button class="btn primary" data-act="almWaText" data-id="${esc(id)}">💬 Открыть в WhatsApp</button>`:''}</div></div>`};
+ACT.almCopyPhone=async d=>{const o=almFind(d.id);if(!o)return;const t=String(o.phone||'');try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();try{document.execCommand('copy')}catch(e2){}x.remove()}toast('Номер скопирован: '+t)};
 ACT.almCopyText=async d=>{const t=$('#at-t');if(!t)return;try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();try{document.execCommand('copy')}catch(e2){}}
   almSetWarned(almFind(d.id),true);toast('Скопировано')};
 ACT.almWaText=d=>{const t=$('#at-t'),o=almFind(d.id);if(!t||!o)return;const n=waNum(o.phone);if(!n)return toast('Нет телефона клиента');
