@@ -2596,11 +2596,18 @@ const almPhones=()=>{try{return JSON.parse(localStorage.getItem('teb.alm.phones'
 const almCPhone=c=>((S.team.find(m=>m.id===c.id)||{}).phone)||almPhones()[c.id]||'';
 const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='8')d='7'+d.slice(1);if(d.length===10)d='7'+d;return d};
 function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||almDayKey();const dw=day===todayKey()?'сегодня':day===addDays(todayKey(),1)?'завтра':day;
-  const slot=o.deliverySlot?`в промежутке ${o.deliverySlot}`:'в течение дня';
-  return `Здравствуйте${o.client?', '+String(o.client).split(' ')[0]:''}! Это TEB GAMING. ${dw[0].toUpperCase()+dw.slice(1)} ${slot} вам доставит ваш заказ курьер ${c.name}${ph?', его номер: '+ph:''}. Он позвонит перед приездом, пожалуйста, будьте на связи 🙏`}
+  const first=o.client?String(o.client).trim().split(/\s+/)[0]:'';const due=almDue(o);
+  const what=o.almStop?({return:'заберёт у вас возврат',exchange:'приедет по обмену',pickup:'заедет, чтобы забрать',deliver:'привезёт вам заказ'}[o.kind]||'приедет к вам'):'привезёт ваш заказ'+(o.num?' №'+o.num:'');
+  const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:'✅ Заказ оплачен — платить ничего не нужно');
+  return ['Здравствуйте'+(first?', '+first:'')+'! 👋','Это TEB GAMING.','',
+   `🚚 ${dw[0].toUpperCase()+dw.slice(1)} ваш курьер ${c.name} ${what}.`,
+   `🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом он позвонит)`,
+   ph?`📞 Телефон курьера: ${ph}`:'',
+   o.address?`📍 Адрес: ${o.address}`:'',pay,'',
+   'Пожалуйста, будьте на связи. Спасибо, что выбрали TEB GAMING! 🙏'].filter((x,k,a)=>x!==''||(a[k-1]!==''&&k>0)).join('\n')}
 const almWaLink=(o,c)=>{const n=waNum(o.phone);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(almClientMsg(o,c)):''};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-warn]');if(a){const o=almFind(a.dataset.warn);if(o&&!o.almWarned)upd(almRef(o),{almWarned:Date.now()})}});
-const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c&&o.phone?`<a class="chip sm" data-warn="${esc(o.id)}" href="${esc(almWaLink(o,c))}" target="_blank" rel="noopener">💬 Клиенту (${esc(c.name)})</a>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
+const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c?`<button class="chip sm" data-act="almText" data-id="${esc(o.id)}" data-c="${esc(c.id)}">💬 Текст клиенту</button>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
 const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
@@ -2690,6 +2697,17 @@ ACT.almMode=()=>{try{localStorage.setItem('teb.alm.auto',almManual()?'1':'0')}ca
 ACT.almClear=()=>{const ex=almExtra();const k=ALM.day==='tomorrow'?addDays(todayKey(),1):todayKey();Object.keys(ex).forEach(id=>{if(ex[id]===k)delete ex[id]});almSaveExtra();ALM.ov={};paint();toast('План очищен')};
 ACT.almDelExtra=async d=>{const c=(S.almStops||[]).find(x=>x.id===d.id);if(c){try{await doc('notes/'+c.id).delete()}catch(e){toast(errText(e))}return}delete almExtra()[d.id];almSaveExtra();paint()};
 ACT.almCustDone=async d=>{await upd(doc('notes/'+d.id),{done:true,updatedAt:Date.now()})};
+ACT.almText=d=>openSheet('almtext',{id:d.id,c:d.c});
+SHEET.almtext=({id,c})=>{const o=almFind(id);const cr=almMembers().find(m=>m.id===c);if(!o||!cr)return null;
+  return `${head('Текст клиенту',`${almNum(o)} · ${esc(o.client||'')}`)}<div class="form">
+   <div class="field"><label for="at-t">Сообщение (можно править)</label><textarea class="inp" id="at-t" rows="12" data-keep>${esc(almClientMsg(o,cr))}</textarea></div>
+   ${almCPhone(cr)?'':`<div class="small muted">⚠️ Номер курьера не указан — впиши его кнопкой в карточке курьера, и текст обновится.</div>`}
+   ${o.phone?'':'<div class="small muted">У заказа нет телефона клиента — можно только скопировать.</div>'}
+   <div class="row-actions"><button class="btn" data-act="almCopyText" data-id="${esc(id)}">📋 Скопировать</button>${o.phone?`<button class="btn primary" data-act="almWaText" data-id="${esc(id)}">💬 Открыть в WhatsApp</button>`:''}</div></div>`};
+ACT.almCopyText=async d=>{const t=$('#at-t');if(!t)return;try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();try{document.execCommand('copy')}catch(e2){}}
+  const o=almFind(d.id);if(o&&!o.almWarned)upd(almRef(o),{almWarned:Date.now()});toast('Скопировано')};
+ACT.almWaText=d=>{const t=$('#at-t'),o=almFind(d.id);if(!t||!o)return;const n=waNum(o.phone);if(!n)return toast('Нет телефона клиента');
+  window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t.value),'_blank','noopener');if(!o.almWarned)upd(almRef(o),{almWarned:Date.now()})};
 ACT.almWarnTog=d=>{const o=almFind(d.id);if(o)upd(almRef(o),{almWarned:o.almWarned?null:Date.now()})};
 ACT.almCPhone=d=>openSheet('almcphone',d.id);
 SHEET.almcphone=id=>{const m=almMembers().find(x=>x.id===id);if(!m)return null;
