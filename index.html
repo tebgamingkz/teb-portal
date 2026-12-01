@@ -2485,7 +2485,7 @@ ACT.almSched=async()=>{const url=S.config.relayUrl;if(!url||typeof firebase==='u
 /* ---------- Доставка Алматы: карта, курьеры на смене, попутные маршруты ---------- */
 const ALM_COL=['#e5484d','#2f7de1','#2fa84f','#e08a00','#8e4ec6','#0aa5a5'];
 const ALM_RE=/алматы|almaty|алма-?ата/i;
-const ALM_DEPOT_DEF={lat:43.2389,lng:76.9456};
+const ALM_DEPOT_DEF={lat:43.23784,lng:76.913503,label:'БЦ Байзак (парковка)'};
 const ALM={seqOv:{},extra:null,say:null,day:'today',sel:null,ov:{},pick:null,map:null,el:null,layer:null,ok:null,sig:'',tried:{},q:[],qBusy:false,depot:null,cur:null};
 const almSel=()=>{if(!ALM.sel){try{ALM.sel=JSON.parse(localStorage.getItem('teb.alm.sel')||'[]')}catch(e){ALM.sel=[]}}return ALM.sel};
 const almSaveSel=()=>{try{localStorage.setItem('teb.alm.sel',JSON.stringify(ALM.sel||[]))}catch(e){}};
@@ -2497,6 +2497,7 @@ const almDayOf=o=>o.deliveryDate||'';
 const CUST={return:'Возврат',exchange:'Обмен',pickup:'Забрать',deliver:'Доставить',other:'Другое'};
 const almFind=id=>S.orders.find(x=>x.id===id)||(S.almStops||[]).find(x=>x.id===id);
 const almRef=o=>doc((o&&o.almStop?'notes/':'orders/')+o.id);
+const almAddr=o=>(o.address||'')+(o.almApt?', '+o.almApt:'');
 const almNum=o=>o.almStop?`${esc(o.num||'Задача')}${o.ref?' · по №'+esc(o.ref):''}`:'№'+esc(o.num);
 const almExtra=()=>{if(!ALM.extra){try{ALM.extra=JSON.parse(localStorage.getItem('teb.alm.extra')||'{}')}catch(e){ALM.extra={}}}
   const t=todayKey();let ch=0;Object.keys(ALM.extra).forEach(k=>{if(ALM.extra[k]<t){delete ALM.extra[k];ch=1}});if(ch)almSaveExtra();return ALM.extra};
@@ -2579,10 +2580,9 @@ async function almQueue(){if(ALM.qBusy)return;ALM.qBusy=true;
     await new Promise(r=>setTimeout(r,1100))}}finally{ALM.qBusy=false}}
 function almNeedGeo(stops){stops.forEach(o=>{if(almGeo(o)||ALM.tried[o.id]||ALM.q.includes(o.id))return;const a=almClean(o);
   if(o.geo&&o.geo.fail&&o.geo.q===a)return;if(!a)return;ALM.q.push(o.id)});if(ALM.q.length)almQueue()}
-async function almDepot(){if(ALM.depot)return ALM.depot;let d=null;try{d=JSON.parse(localStorage.getItem('teb.alm.depot')||'null')}catch(e){}
-  if(d&&isFinite(d.lat)){ALM.depot=d;return d}
-  ALM.depot=ALM_DEPOT_DEF;const g=await almFetchGeo('проспект Абая 52, Алматы');if(g){ALM.depot=g;try{localStorage.setItem('teb.alm.depot',JSON.stringify(g))}catch(e){}paint()}return ALM.depot}
-function almCurrent(){const stops=almStops();const sel=almSel().filter(id=>almMembers().some(m=>m.id===id));
+async function almDepot(){if(ALM.depot)return ALM.depot;let d=null;try{d=JSON.parse(localStorage.getItem('teb.alm.depot2')||'null')}catch(e){}
+  ALM.depot=d&&isFinite(d.lat)?d:ALM_DEPOT_DEF;return ALM.depot}
+function almCurrent(){almDepot();const stops=almStops();const sel=almSel().filter(id=>almMembers().some(m=>m.id===id));
   const couriers=almMembers().filter(m=>sel.includes(m.id));const start=ALM.depot||ALM_DEPOT_DEF;
   const plan=almPlan(stops,couriers,start,ALM.ov);
   plan.routes.forEach(x=>{const ov=ALM.seqOv[x.c.id];if(!ov||!x.seq.length)return;const pos=id=>{const i=ov.indexOf(id);return i<0?1e6:i};
@@ -2608,14 +2608,14 @@ function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||a
    `🚚 ${dw[0].toUpperCase()+dw.slice(1)} ваш курьер ${c.name} ${what}.`,
    `🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом он позвонит)`,
    ph?`📞 Телефон курьера: ${ph}`:'',
-   o.address?`📍 Адрес: ${o.address}`:'',pay,'',
+   almAddr(o)?`📍 Адрес: ${almAddr(o)}`:'',pay,'',
    'Пожалуйста, будьте на связи. Спасибо, что выбрали TEB GAMING! 🙏'].filter((x,k,a)=>x!==''||(a[k-1]!==''&&k>0)).join('\n')}
 const almWaLink=(o,c)=>{const n=waNum(o.phone);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(almClientMsg(o,c)):''};
 const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c?`<button class="chip sm" data-act="almText" data-id="${esc(o.id)}" data-c="${esc(c.id)}">💬 Текст клиенту</button>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
 const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
-  <div class="t2">${esc(o.address||'адрес не указан')}${g&&g.approx?' · <b>примерно</b>':''}</div>
+  <div class="t2">${esc(o.address||'адрес не указан')}${o.almApt?' · <b>'+esc(o.almApt)+'</b>':''}${g&&g.approx?' · <b>примерно</b>':''}</div>
   <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':'оплачено')} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
   ${o.phone?`<a class="almtel" href="${almTel(o.phone)}" aria-label="Позвонить">📞</a>`:''}</div>`};
 VIEW.alm=()=>{
@@ -2635,7 +2635,7 @@ VIEW.alm=()=>{
   <div class="chips">${days.map(([k,t0])=>`<button class="chip" data-act="almDay" data-v="${k}" aria-pressed="${ALM.day===k}">${t0} · ${cnt(k)}</button>`).join('')}</div>
   <form class="almadd" data-form="almAdd"><input class="inp" id="almNum" name="num" data-keep inputmode="text" placeholder="№ заказа или телефон — добавить в план (можно выполненный, для замены)" autocomplete="off"><button class="btn" type="submit">+ Добавить</button></form>
   <div class="chips"><button class="chip" data-act="almCustom">➕ Возврат / обмен / своя задача</button></div>
-  <div class="chips"><button class="chip" data-act="almMode" aria-pressed="${!man}">📋 Авто-список всех заказов</button>${C.stops.length?'<button class="chip" data-act="almClear">🗑 Очистить план</button>':''}</div>
+  <div class="chips"><button class="chip" data-act="almDepot">🏢 Старт: ${esc((ALM.depot||ALM_DEPOT_DEF).label||'своя точка')}</button><button class="chip" data-act="almMode" aria-pressed="${!man}">📋 Авто-список всех заказов</button>${C.stops.length?'<button class="chip" data-act="almClear">🗑 Очистить план</button>':''}</div>
   ${man&&!C.stops.length?'<div class="panel empty">План пустой. Впиши номера заказов выше — они появятся здесь и на карте.</div>':''}
   <div class="eyebrow" style="margin-top:10px">Кто на смене</div>
   <div class="chips">${mem.map(m=>`<button class="chip" data-act="almCour" data-v="${esc(m.id)}" aria-pressed="${sel.includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>
@@ -2676,7 +2676,7 @@ async function almMount(){
   C.plan.routes.forEach((x,i)=>{const line=[[C.start.lat,C.start.lng],...x.seq.map(o=>[almGeo(o).lat,almGeo(o).lng]),[C.start.lat,C.start.lng]];if(line.length>1)L.polyline(line,{color:ALM_COL[i%ALM_COL.length],weight:3,opacity:.7,dashArray:'6 6'}).addTo(ALM.layer)});
   C.stops.forEach(o=>{const g=almGeo(o);if(!g)return;const k=colOf[o.id]||{c:'#8a8f98',n:'·'};pts.push([g.lat,g.lng]);
     const mk=L.marker([g.lat,g.lng],{draggable:planner,icon:L.divIcon({className:'',html:`<div class="almpin ${almDone(o)?'green':'red'}" style="${g.approx?'border-style:dashed;':''}outline:3px solid ${k.c};outline-offset:0">${k.n}</div>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(ALM.layer);
-    mk.bindPopup(`<b>${almNum(o)}</b> ${esc(o.client||'')}<br>${esc(o.deliverySlot||'время не указано')}<br>${esc(o.address||'')}${o.almNote?'<br>📝 '+esc(o.almNote):''}${g.approx?'<br><i>примерная точка — перетащи маркер</i>':''}${k.name?`<br>🚚 ${esc(k.name)}`:''}`);
+    mk.bindPopup(`<b>${almNum(o)}</b> ${esc(o.client||'')}<br>${esc(o.deliverySlot||'время не указано')}<br>${esc(almAddr(o))}${o.almNote?'<br>📝 '+esc(o.almNote):''}${g.approx?'<br><i>примерная точка — перетащи маркер</i>':''}${k.name?`<br>🚚 ${esc(k.name)}`:''}`);
     if(planner)mk.on('dragend',async()=>{const p=mk.getLatLng();if(await upd(almRef(o),{geo:{lat:p.lat,lng:p.lng,pin:1,q:almClean(o)}}))toast('Точка обновлена')})});
   const sig=C.stops.map(o=>o.id+(almGeo(o)?'1':'0')).join(',');
   if(sig!==ALM.sig&&pts.length>1){ALM.sig=sig;try{ALM.map.fitBounds(pts,{padding:[26,26],maxZoom:14})}catch(e){}}
@@ -2701,6 +2701,13 @@ ACT.almMode=()=>{try{localStorage.setItem('teb.alm.auto',almManual()?'1':'0')}ca
 ACT.almClear=()=>{const ex=almExtra();const k=ALM.day==='tomorrow'?addDays(todayKey(),1):todayKey();Object.keys(ex).forEach(id=>{if(ex[id]===k)delete ex[id]});almSaveExtra();ALM.ov={};paint();toast('План очищен')};
 ACT.almDelExtra=async d=>{const c=(S.almStops||[]).find(x=>x.id===d.id);if(c){try{await doc('notes/'+c.id).delete()}catch(e){toast(errText(e))}return}delete almExtra()[d.id];almSaveExtra();paint()};
 ACT.almCustDone=async d=>{await upd(doc('notes/'+d.id),{done:true,updatedAt:Date.now()})};
+ACT.almDepot=()=>openSheet('almdepot',null);
+SHEET.almdepot=()=>{const d=ALM.depot||ALM_DEPOT_DEF;return `${head('Откуда выезжают курьеры','от этой точки строятся маршруты и ссылки Яндекс')}<form class="form" data-form="almdepot">
+   <div class="small muted">Сейчас: <b>${esc(d.label||'своя точка')}</b> (${d.lat.toFixed(5)}, ${d.lng.toFixed(5)})</div>
+   <div class="field"><label for="ad-p">Новая точка (адрес, координаты или ссылка Яндекс/Google/2ГИС)</label><input class="inp" id="ad-p" name="pt" placeholder="напр. 43.23784, 76.91350"></div>
+   <div class="field"><label for="ad-l">Название</label><input class="inp" id="ad-l" name="label" placeholder="БЦ Байзак, парковка"></div>
+   <div class="row-actions"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" data-act="almDepotReset">Вернуть БЦ Байзак</button></div></form>`};
+ACT.almDepotReset=()=>{ALM.depot=ALM_DEPOT_DEF;try{localStorage.removeItem('teb.alm.depot2')}catch(e){}closeSheet();paint()};
 ACT.almText=d=>openSheet('almtext',{id:d.id,c:d.c});
 SHEET.almtext=({id,c})=>{const o=almFind(id);const cr=almMembers().find(m=>m.id===c);if(!o||!cr)return null;
   return `${head('Текст клиенту',`${almNum(o)} · ${esc(o.client||'')}`)}<div class="form">
@@ -2725,6 +2732,7 @@ SHEET.almcustom=()=>`${head('Возврат, обмен или своя зада
    <div class="field"><label for="ac-c">Клиент</label><input class="inp" id="ac-c" name="client"></div>
    <div class="field"><label for="ac-p">Телефон</label><input class="inp" id="ac-p" name="phone" inputmode="tel"></div>
    <div class="field"><label for="ac-a">Адрес</label><textarea class="inp" id="ac-a" name="address" rows="2"></textarea></div>
+   <div class="field"><label for="ac-k">Кв. / офис / подъезд / домофон</label><input class="inp" id="ac-k" name="apt"></div>
    <div class="field"><label for="ac-t">Время</label><input class="inp" id="ac-t" name="slot" placeholder="напр. 18:00–20:00"></div>
    <div class="field"><label for="ac-m">Взять наличными, ₸ (0 — ничего не брать)</label><input class="inp" id="ac-m" name="cash" inputmode="numeric" value="0"></div>
    <div class="field"><label for="ac-n">Примечание для курьера</label><textarea class="inp" id="ac-n" name="note" rows="2"></textarea></div>
@@ -2738,6 +2746,7 @@ ACT.almEditAddr=d=>openSheet('almaddr',d.id);
 SHEET.almaddr=id=>{const o=almFind(id);if(!o)return null;
   return `${head(`Адрес ${almNum(o)}`,esc(o.client||''))}<form class="form" data-form="almaddr" data-id="${esc(o.id)}">
    <div class="field"><label for="aa-a">Точный адрес (улица, дом, мкр/ЖК)</label><textarea class="inp" id="aa-a" name="address" rows="3">${esc(o.address||'')}</textarea></div>
+   <div class="field"><label for="aa-k">Кв. / офис / подъезд / этаж / домофон</label><input class="inp" id="aa-k" name="apt" value="${esc(o.almApt||((String(o.address||'').match(/(?:^|[\s,;])((?:кв(?:артира)?|офис|оф|этаж|эт|подъезд|под|домофон|код)\.?\s*[\w\-/]*.*)$/i)||[])[1]||''))}" placeholder="напр. кв. 89, подъезд 2, домофон 89К"></div>
    <div class="field"><label for="aa-p">Точка на карте (необязательно)</label><input class="inp" id="aa-p" name="pt" placeholder="координаты 43.2389, 76.9456 или ссылка Google/2ГИС"><div class="small muted">Если поиск ошибается — вставь координаты (в Google Картах долгое нажатие на точку) или полную ссылку. Короткие ссылки не читаются.</div></div>
    <button class="btn primary" type="submit">Сохранить и найти на карте</button></form>`};
 async function almPin(routes){const day=almDayKey();let n=0;
@@ -2748,7 +2757,7 @@ ACT.almSend=async d=>{const C=ALM.cur;const url=S.config.relayUrl;if(!C||!C.cour
   const only=d&&d.i!=null&&d.i!==''?[C.plan.routes[+d.i]].filter(Boolean):C.plan.routes;
   const sel=only.filter(x=>x.seq.length);if(!sel.length)return toast('Нет заказов');
   const routes=sel.map(x=>({name:x.c.name,ids:x.seq.map(o=>o.id),extra:x.seq.filter(almIsExtra).map(o=>o.id),
-    custom:x.seq.filter(o=>o.almStop).map(o=>({id:o.id,kind:CUST[o.kind]||'Задача',ref:o.ref||'',client:o.client||'',phone:o.phone||'',address:o.address||'',slot:o.deliverySlot||'',cash:+o.cash||0,note:o.almNote||'',geo:almGeo(o),warned:!!o.almWarned}))}));
+    custom:x.seq.filter(o=>o.almStop).map(o=>({id:o.id,kind:CUST[o.kind]||'Задача',ref:o.ref||'',client:o.client||'',phone:o.phone||'',address:almAddr(o),slot:o.deliverySlot||'',cash:+o.cash||0,note:o.almNote||'',geo:almGeo(o),warned:!!o.almWarned}))}));
   try{await almPin(sel);const token=await firebase.auth().currentUser.getIdToken();
    await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_routes',routes,depot:C.start})});
    toast(sel.length===1?`Отправлено: ${sel[0].c.name}`:'Маршруты отправлены в чат')}catch(e){toast('Не отправилось')}};
@@ -3005,7 +3014,7 @@ FORM.ship=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)retu
 FORM.almaddr=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
   const addr=(fd.get('address')||'').trim();if(!addr)return toast('Впишите адрес');
   const pt=almParsePt(fd.get('pt')||'')||almParsePt(addr);const q=almClean({address:addr});
-  const patch={geo:pt?{lat:pt.lat,lng:pt.lng,pin:1,q}:null};
+  const patch={geo:pt?{lat:pt.lat,lng:pt.lng,pin:1,q}:null,almApt:(fd.get('apt')||'').trim()};
   if(addr!==(o.address||'')){patch.address=addr;if(!o.almStop)patch.history=hist(o,'Адрес изменён: '+addr)}
   if(await upd(almRef(o),patch)){closeSheet();
     if(patch.address&&!o.almStop)try{relayOrderEdit({...o,...patch,id:o.id},'Адрес изменён')}catch(e){}
@@ -3022,7 +3031,7 @@ FORM.almAdd=async(fd,f)=>{const raw=String(fd.get('num')||'').trim();if(!raw)ret
 FORM.almcustom=async(fd,f)=>{const kind=fd.get('kind')||'other';const addr=(fd.get('address')||'').trim();const client=(fd.get('client')||'').trim();
   if(!addr&&!client)return toast('Впишите адрес или клиента');const now=Date.now();
   const pt=almParsePt(addr);
-  const data={almStop:true,kind,num:CUST[kind]||'Задача',ref:(fd.get('ref')||'').trim(),client,phone:(fd.get('phone')||'').trim(),address:addr,deliverySlot:(fd.get('slot')||'').trim(),
+  const data={almStop:true,kind,num:CUST[kind]||'Задача',ref:(fd.get('ref')||'').trim(),client,phone:(fd.get('phone')||'').trim(),address:addr,almApt:(fd.get('apt')||'').trim(),deliverySlot:(fd.get('slot')||'').trim(),
     cash:num(fd.get('cash'))||0,almNote:(fd.get('note')||'').trim(),day:almDayKey(),delivery:'drop',done:false,createdBy:whoId(),createdAt:now,updatedAt:now};
   if(pt)data.geo={lat:pt.lat,lng:pt.lng,pin:1,q:almClean({address:addr})};
   const ref=col('notes').doc();
@@ -3032,6 +3041,10 @@ FORM.almnote=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
 FORM.almorder=async(fd,f)=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===f.dataset.id);if(!x)return;
   const ids=[];String(fd.get('seq')||'').split(/[\s,;]+/).filter(Boolean).forEach(t=>{let o=x.seq.find(z=>String(z.num)===t);if(!o&&/^\d{1,2}$/.test(t))o=x.seq[+t-1];if(o&&!ids.includes(o.id))ids.push(o.id)});
   if(!ids.length)return toast('Не понял порядок');ALM.seqOv[x.c.id]=ids;closeSheet();paint();toast('Порядок обновлён')};
+FORM.almdepot=async(fd,f)=>{const raw=(fd.get('pt')||'').trim();if(!raw)return toast('Впишите точку');
+  let g=almParsePt(raw);if(!g){toast('Ищу…');const r=await almFetchGeo(raw+', Алматы');if(r)g=r}
+  if(!g)return toast('Не нашёл. Вставьте координаты или ссылку.');
+  const d={lat:g.lat,lng:g.lng,label:(fd.get('label')||'').trim()||raw.slice(0,40)};ALM.depot=d;ALM.sig='';try{localStorage.setItem('teb.alm.depot2',JSON.stringify(d))}catch(e){}closeSheet();paint();toast('Старт сохранён')};
 FORM.almcphone=async(fd,f)=>{const m=almPhones();m[f.dataset.id]=(fd.get('phone')||'').trim();try{localStorage.setItem('teb.alm.phones',JSON.stringify(m))}catch(e){}closeSheet();paint();toast('Номер сохранён')};
 FORM.courTime=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const at=fromLocalInput(fd.get('at'));
   if(await upd(doc('orders/'+o.id),{courier:{...(o.courier||{}),status:'scheduled',deliveryAt:at},history:hist(o,'Доставка назначена на '+fmtDT(at))})){closeSheet();toast('Время назначено')}};
