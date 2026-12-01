@@ -2635,7 +2635,7 @@ VIEW.alm=()=>{
   ${C.stops.length&&!C.couriers.length?'<div class="panel empty">Выбери курьеров на смене — я разложу заказы по направлениям и сделаю попутный лист.</div>':''}
   ${C.plan.routes.map((x,i)=>{const col=ALM_COL[i%ALM_COL.length];const link=almGmaps(x.seq);
     return `<div class="panel almroute"><div class="section-h"><span class="almdot" style="background:${col}"></span><h2>${esc(x.c.name)}</h2><span class="spacer"></span><span class="pill">${x.seq.length} зак. · ≈${(x.km*1.35).toFixed(1)} км</span></div>
-    <div class="chips"><button class="chip sm" data-act="almCPhone" data-id="${esc(x.c.id)}">${almCPhone(x.c)?'📞 '+esc(almCPhone(x.c)):'⚠️ Впиши номер '+esc(x.c.name)+' (для сообщения клиенту)'}</button></div>
+    <div class="chips"><button class="chip sm" data-act="almOrder" data-id="${esc(x.c.id)}">🔢 Задать порядок</button><button class="chip sm" data-act="almCPhone" data-id="${esc(x.c.id)}">${almCPhone(x.c)?'📞 '+esc(almCPhone(x.c)):'⚠️ Впиши номер '+esc(x.c.name)+' (для сообщения клиенту)'}</button></div>
     <div class="almlist">${x.seq.length?x.seq.map((o,j)=>almStopRow(o,j+1,col)+almTools(o,C.couriers.filter(c=>c.id!==x.c.id).map(c=>`<button class="chip sm" data-act="almMove" data-id="${esc(o.id)}" data-to="${esc(c.id)}">→ ${esc(c.name)}</button>`).join(''),x.c,{i:j,n:x.seq.length})).join(''):'<div class="small muted">Заказов нет</div>'}</div>
     ${x.seq.length?`<div class="row-actions"><button class="btn primary" data-act="almSend" data-i="${i}">📨 Отправить доставки: ${esc(x.c.name)}</button>${link?`<a class="btn" href="${link}" target="_blank" rel="noopener">🧭 Маршрут в Яндекс Картах</a>`:''}</div>`:''}</div>`}).join('')}
   ${C.plan.rest.length||(!C.couriers.length&&C.stops.length)?`<div class="section-h" style="margin-top:12px"><h2>${C.couriers.length?'Без точки на карте':'Заказы'}</h2></div><div class="almlist">${(C.couriers.length?C.plan.rest:C.stops).map(o=>almStopRow(o,0,'#8a8f98')+almTools(o,'')).join('')}</div>`:''}
@@ -2673,6 +2673,13 @@ async function almMount(){
 ACT.almDay=d=>{ALM.day=d.v;ALM.ov={};ALM.seqOv={};paint()};
 ACT.almCour=d=>{const s=almSel();const i=s.indexOf(d.v);if(i>=0)s.splice(i,1);else s.push(d.v);almSaveSel();ALM.ov={};ALM.seqOv={};paint()};
 ACT.almMove=d=>{ALM.ov[d.id]=d.to;paint()};
+ACT.almOrder=d=>openSheet('almorder',d.id);
+SHEET.almorder=id=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===id);if(!x)return null;
+  return `${head('Порядок: '+esc(x.c.name),'впиши номера через запятую в нужном порядке')}<form class="form" data-form="almorder" data-id="${esc(id)}">
+   <div class="small muted" style="margin-bottom:6px">${x.seq.map((o,i)=>`<b>${i+1}</b> — ${almNum(o)} · ${esc(o.client||'')} · ${esc(o.deliverySlot||'')}`).join('<br>')}</div>
+   <div class="field"><label for="ao-s">Новый порядок</label><input class="inp" id="ao-s" name="seq" inputmode="text" placeholder="напр. 2, 1, 3 (или номера заказов: 1004, 1006)" value="${x.seq.map((o,i)=>i+1).join(', ')}"></div>
+   <div class="small muted">Не указанные точки встанут в конец в прежнем порядке.</div>
+   <button class="btn primary" type="submit">Применить</button></form>`};
 ACT.almUp=d=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===d.c);if(!x)return;const ids=x.seq.map(o=>o.id);const i=ids.indexOf(d.id),k=i+(+d.d);if(i<0||k<0||k>=ids.length)return;[ids[i],ids[k]]=[ids[k],ids[i]];ALM.seqOv[d.c]=ids;paint()};
 ACT.almReset=()=>{ALM.ov={};ALM.seqOv={};paint();toast('Пересчитано')};
 ACT.almPick=d=>{ALM.pick=d.id;paint();window.scrollTo(0,0)};
@@ -3000,6 +3007,9 @@ FORM.almcustom=async(fd,f)=>{const kind=fd.get('kind')||'other';const addr=(fd.g
   if(await put(ref,data)){closeSheet();toast('Добавлено в план');if(!pt)setTimeout(()=>{ALM.tried[ref.id]=0},0)}};
 FORM.almnote=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
   if(await upd(almRef(o),{almNote:(fd.get('note')||'').trim()})){closeSheet();toast('Примечание сохранено')}};
+FORM.almorder=async(fd,f)=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===f.dataset.id);if(!x)return;
+  const ids=[];String(fd.get('seq')||'').split(/[\s,;]+/).filter(Boolean).forEach(t=>{let o=x.seq.find(z=>String(z.num)===t);if(!o&&/^\d{1,2}$/.test(t))o=x.seq[+t-1];if(o&&!ids.includes(o.id))ids.push(o.id)});
+  if(!ids.length)return toast('Не понял порядок');ALM.seqOv[x.c.id]=ids;closeSheet();paint();toast('Порядок обновлён')};
 FORM.almcphone=async(fd,f)=>{const m=almPhones();m[f.dataset.id]=(fd.get('phone')||'').trim();try{localStorage.setItem('teb.alm.phones',JSON.stringify(m))}catch(e){}closeSheet();paint();toast('Номер сохранён')};
 FORM.courTime=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const at=fromLocalInput(fd.get('at'));
   if(await upd(doc('orders/'+o.id),{courier:{...(o.courier||{}),status:'scheduled',deliveryAt:at},history:hist(o,'Доставка назначена на '+fmtDT(at))})){closeSheet();toast('Время назначено')}};
