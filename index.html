@@ -678,8 +678,8 @@ const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь р�
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
  admin:['dash','orders','alm','pre','notes','stock','build','money','team','calc','mchat','inc','chat','courier'],
- manager:['notes','orders','pre','calc','mchat','pay','build','inc','sched'],
- builder:['build','bpay','inc','sched'],
+ manager:['notes','orders','alm','pre','calc','mchat','pay','build','inc','sched'],
+ builder:['build','alm','bpay','inc','sched'],
  courier:['courier','alm','sched']};
 
 /* ---------- state ---------- */
@@ -2631,6 +2631,22 @@ const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   ${o.phone?`<a class="almtel" href="${almTel(o.phone)}" aria-label="Позвонить">📞</a>`:''}</div>`};
 VIEW.alm=()=>{
   const r=role();
+  if(r==='manager'||r==='builder'){
+    const t=todayKey();const start=ALM.depot||ALM_DEPOT_DEF;almDepot();
+    const asg=S.orders.concat((S.almStops||[]).filter(x=>!x.done)).filter(o=>o.alm&&o.alm.day===t&&o.stage!=='cancelled'&&(o.almStop||almEligible(o)||o.alm.extra));
+    const by={};asg.forEach(o=>{(by[o.alm.by]=by[o.alm.by]||{c:{id:o.alm.by,name:o.alm.name||'Курьер'},seq:[],km:0}).seq.push(o)});
+    const routes=Object.values(by);routes.forEach(x=>x.seq.sort((a,b)=>(a.alm.seq||0)-(b.alm.seq||0)));
+    const ids=new Set(asg.map(o=>o.id));const free=S.orders.filter(o=>almEligible(o)&&!ids.has(o.id)&&(!almDayOf(o)||almDayOf(o)<=t));
+    const C={stops:asg.concat(free),couriers:[],start,plan:{routes,rest:free}};ALM.cur=C;ALM.eta={};
+    let h=`<div class="section-h"><h2>Доставка Алматы</h2><span class="spacer"></span><span class="pill">${asg.length} назнач. · ${free.length} без курьера</span></div>
+    <div class="small muted">Только просмотр. Распределяет админ.</div>
+    <div id="almMapHost" class="almmap"></div>
+    ${ALM.ok===false?'<div class="small muted">Карта не загрузилась — списки ниже работают.</div>':''}
+    ${routes.map((x,i)=>`<div class="panel almroute"><div class="section-h"><span class="almdot" style="background:${ALM_COL[i%ALM_COL.length]}"></span><h2>${esc(x.c.name)}</h2><span class="spacer"></span><span class="pill">${x.seq.length} зак.</span></div><div class="almlist">${x.seq.map((o,j)=>almStopRow(o,j+1,ALM_COL[i%ALM_COL.length])).join('')}</div></div>`).join('')}
+    ${free.length?`<div class="section-h" style="margin-top:12px"><h2>Ещё не назначены</h2></div><div class="almlist">${free.map(o=>almStopRow(o,0,'#8a8f98')).join('')}</div>`:''}
+    ${!asg.length&&!free.length?'<div class="panel empty">Доставок по Алматы на сегодня нет.</div>':''}`;
+    if(r==='builder')h=h.replace(/взять <b>[^<]*<\/b>|оплачено|✅ выполнен · замена — деньги не берём/g,'—');
+    return h}
   if(r==='courier'){
     const me=member()?.id;const t=todayKey();
     const mine=S.orders.concat((S.almStops||[]).filter(x=>!x.done)).filter(o=>o.alm&&o.alm.by===me&&o.alm.day===t&&o.stage!=='cancelled'&&(o.almStop||almEligible(o)||o.alm.extra)).sort((a,b)=>(a.alm.seq||0)-(b.alm.seq||0));
@@ -2680,7 +2696,7 @@ async function almMount(){
   await almDepot();
   const C=ALM.cur||almCurrent();almNeedGeo(C.stops);
   ALM.layer.clearLayers();
-  const planner=role()!=='courier';
+  const planner=role()==='admin';
   const pts=[];
   L.marker([C.start.lat,C.start.lng],{icon:L.divIcon({className:'',html:'<div class="almdepot">🏢</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(ALM.layer);pts.push([C.start.lat,C.start.lng]);
   const colOf={};C.plan.routes.forEach((x,i)=>x.seq.forEach((o,j)=>colOf[o.id]={c:ALM_COL[i%ALM_COL.length],n:j+1,name:x.c.name}));
