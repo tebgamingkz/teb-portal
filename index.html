@@ -620,7 +620,7 @@ const DTYPE=[
  {id:'ast_cod',t:'Астана · оплата после проверки',s:'Астана · оплата после проверки',city:'Астана',paid:'cod'},
  {id:'krg_cod',t:'Караганда · оплата после проверки',s:'Караганда · оплата после проверки',city:'Караганда',paid:'cod'}];
 const dtOf=id=>DTYPE.find(x=>x.id===id);
-const shipPill=o=>{const x=dtOf(o.dtype);return x?`<span class="pill ${x.hot?'accent':''}">🚚 ${esc(x.s)}</span>`:''};
+const shipPill=o=>{const x=o.delivery==='pickup'?null:dtOf(o.dtype);return x?`<span class="pill ${x.hot?'accent':''}">🚚 ${esc(x.s)}</span>`:''};
 const SLOTS=['10:00–13:00','13:00–16:00','16:00–19:00','19:00–22:00'];
 const TIME_CITIES=['Алматы','Астана','Караганда'];
 const UP_GROUPS=['Видеокарта','Память','Накопители','Процессор и охлаждение','Монитор','Периферия','Прочее'];
@@ -1288,7 +1288,7 @@ function chatText(o){
   const L=[`Номер заказа: ${o.num}`,`📦 Товар - ${o.product||k?.name||''}${(+o.qty||1)>1?` × ${o.qty} шт`:''}`];
   if(o.caseModel)L.push(`📦 Корпус - ${o.caseModel}`);
   L.push('',`👥 ${[o.client,o.phone].filter(Boolean).join(' ')||'—'}${o.kaspiNum?`  | Kaspi ${o.kaspiNum}`:''}`);
-  L.push(`🏙️ Адрес: ${o.delivery==='pickup'?'Самовывоз, '+(o.city||'Алматы'):[o.city,o.address].filter(Boolean).join(', ')}${dtOf(o.dtype)?' | '+dtOf(o.dtype).s:''}`);
+  L.push(`🏙️ Адрес: ${o.delivery==='pickup'?'Самовывоз, '+(o.city||'Алматы'):[o.city,o.address].filter(Boolean).join(', ')}${o.delivery!=='pickup'&&dtOf(o.dtype)?' | '+dtOf(o.dtype).s:''}`);
   let pay=`${PAY[o.payType]||''} ${nfmt(o.amount)}`;
   if(o.payType==='mixed'&&o.mixCash)pay+=` (${nfmt(o.mixCash)} нал + ${nfmt(o.amount-o.mixCash)} ${viaName(o.mixVia)})`;
   if(o.paid==='partial')pay+=` (предоплата ${nfmt(o.prepaid)}, остаток ${nfmt(dueOf(o))})`;
@@ -2174,6 +2174,7 @@ function recalcOrderForm(f,src){
     if(x.city)setR('cityPick',x.city);else if(x.other){const cur=f.querySelector('input[name="cityPick"]:checked')?.value;if(!cur||cur==='Алматы'){setR('cityPick','other');const co=f.querySelector('[name="cityOther"]');if(co){co.hidden=false;setTimeout(()=>co.focus(),0)}}}
     if(x.delivery)setR('delivery',x.delivery);if(x.paid)setR('paid',x.paid)}}
   const r=readOrderForm(f);const c=calcOrder(r);
+  if(r.delivery==='pickup'){const e0=f.querySelector('input[name="dtype"][value=""]');if(e0)e0.checked=true}
   if(src&&src.name==='amount')f.dataset.manual='1';
   const am=f.querySelector('[name="amount"]');
   if(f.dataset.manual!=='1'&&!c.custom&&c.base!=null)am.value=c.total?c.total*r.qty:'';
@@ -2626,7 +2627,7 @@ FORM.order=async(fd,f)=>{
   if(!r.city)return toast('Укажите город');
   const data={num:(fd.get('num')||'').trim(),kaspiNum:(fd.get('kaspiNum')||'').trim(),kitId:r.kitId,upgrades:r.upgrades,
     product:k?.custom?((fd.get('product')||'').trim()||k.name):productName(r),caseModel:fd.get('caseModel')||'',client:(fd.get('client')||'').trim(),phone:(fd.get('phone')||'').trim(),
-    dtype:fd.get('dtype')||'',city:r.city,delivery:r.delivery,address:r.delivery==='pickup'?'':(fd.get('address')||'').trim(),payType:r.payType,paid:r.paid,
+    dtype:r.delivery==='pickup'?'':(fd.get('dtype')||''),city:r.city,delivery:r.delivery,address:r.delivery==='pickup'?'':(fd.get('address')||'').trim(),payType:r.payType,paid:r.paid,
     prepaid:r.paid==='partial'?(num(fd.get('prepaid'))||0):0,deliveryFee:r.delivery==='pickup'?0:(num(fd.get('deliveryFee'))||0),
     deliveryDate:r.delivery!=='pickup'&&TIME_CITIES.includes(r.city)?(fd.get('deliveryDate')||''):'',deliverySlot:r.delivery!=='pickup'&&TIME_CITIES.includes(r.city)?(fd.get('deliverySlot')||''):'',
     discount:r.payType==='cash'&&r.discount,mixCash:r.payType==='mixed'?r.mixCash:0,mixVia:r.payType==='mixed'?r.mixVia:'',soldDate:fd.get('soldDate')||dayKey(Date.now()),qty:r.qty,amount:num(fd.get('amount'))||0,amountManual:f.dataset.manual==='1',gifts:fd.getAll('gifts'),urgent:!!fd.get('urgent'),soldBy:fd.get('soldBy')||whoId()};
