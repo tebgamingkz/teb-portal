@@ -2591,10 +2591,10 @@ function almCurrent(){almDepot();const stops=almStops();const sel=almSel().filte
   const plan=almPlan(stops,couriers,start,ALM.ov);
   plan.routes.forEach(x=>{const ov=ALM.seqOv[x.c.id];if(!ov||!x.seq.length)return;const pos=id=>{const i=ov.indexOf(id);return i<0?1e6:i};
     x.seq=x.seq.map((o,i)=>({o,i})).sort((a,b)=>pos(a.o.id)-pos(b.o.id)||a.i-b.i).map(z=>z.o);x.km=almRouteKm(x.seq.filter(almGeo),start)});
-  ALM.eta={};plan.routes.forEach(x=>{let t=almDepTs(x.c.id),p=start;const base=t;
+  ALM.eta={};plan.routes.forEach(x=>{const base=almDepTs(x.c.id);let t=base+40*60000,p=start;
     x.seq.forEach(o=>{const g=almGeo(o);if(g){t+=almKm(p,g)*1.35/22*3600000;p=g}
       const sh=almSlotH(o);if(sh!=null){const st=new Date(base);st.setHours(sh,+(String(o.deliverySlot).slice(3,5))||0,0,0);if(t<st.getTime())t=st.getTime()}
-      ALM.eta[o.id]=Math.round(t/600000)*600000;t+=(o.delivery==='install'?30:10)*60000})});
+      ALM.eta[o.id]=Math.round(t/300000)*300000;t+=(o.delivery==='install'?30:10)*60000})});
   return{stops,couriers,start,plan}}
 const almDue=o=>o.almStop?(+o.cash||0):(isCOD(o)?dueOf(o):0);
 const almTel=p=>telHref(p);
@@ -2617,7 +2617,7 @@ function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||a
   const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:'✅ Заказ оплачен — платить ничего не нужно');
   return ['Здравствуйте'+(first?', '+first:'')+'! 👋','Это TEB GAMING.','',
    `🚚 ${dw[0].toUpperCase()+dw.slice(1)} ваш курьер ${c.name} ${what}.`,
-   ALM.eta[o.id]?`🕐 Ориентировочное время: около ${almHM(ALM.eta[o.id])} (возможна погрешность ±30 минут). Перед приездом курьер позвонит.`:`🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом курьер позвонит)`,
+   ALM.eta[o.id]?`🕐 Ориентировочно приедем около ${almHM(ALM.eta[o.id])}. Возможна погрешность 10–15 минут из-за пробок. Перед приездом курьер позвонит.`:`🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом курьер позвонит)`,
    ph?`📞 Телефон курьера: ${ph}`:'',
    almAddr(o)?`📍 Адрес: ${almAddr(o)}`:'',pay,'',
    'Пожалуйста, будьте на связи. Спасибо, что выбрали TEB GAMING! 🙏'].filter((x,k,a)=>x!==''||(a[k-1]!==''&&k>0)).join('\n')}
@@ -2627,7 +2627,7 @@ const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
   <div class="t2">${esc(o.address||'адрес не указан')}${o.almApt?' · <b>'+esc(o.almApt)+'</b>':''}${g&&g.approx?' · <b>примерно</b>':''}</div>
-  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':'оплачено')} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±30 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
+  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':'оплачено')} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±10–15 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
   ${o.phone?`<a class="almtel" href="${almTel(o.phone)}" aria-label="Позвонить">📞</a>`:''}</div>`};
 VIEW.alm=()=>{
   const r=role();
@@ -2699,7 +2699,7 @@ ACT.almDep=d=>openSheet('almdep',d.id);
 SHEET.almdep=id=>{const m=almMembers().find(x=>x.id===id);if(!m)return null;
   return `${head('Выезд: '+esc(m.name),'от этого времени считается приезд к клиентам')}<form class="form" data-form="almdep" data-id="${esc(id)}">
    <div class="field"><label for="dp-t">Во сколько выезжает</label><input class="inp" id="dp-t" name="t" type="time" value="${almHM(almDepTs(id))}"></div>
-   <div class="small muted">Дорога считается ≈22 км/ч по городу + 10 мин на каждую точку (30 мин, если с подключением). Клиентам пишется «около HH:MM, ±30 минут».</div>
+   <div class="small muted">Время клиенту = выезд + 40 мин + дорога до него (≈22 км/ч по городу) + 10 мин на каждую предыдущую точку (30 мин, если с подключением). Пишется «около HH:MM, погрешность 10–15 минут из-за пробок».</div>
    <div class="row-actions"><button class="btn primary" type="submit">Сохранить</button></div></form>`};
 ACT.almOrder=d=>openSheet('almorder',d.id);
 SHEET.almorder=id=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===id);if(!x)return null;
