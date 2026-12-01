@@ -1809,6 +1809,7 @@ VIEW.courier=()=>{
     </div>`};
   return `<div class="section-h"><h2>Доставки${city?' · '+esc(city):''}</h2></div>
   ${adminish?`<div class="chips">${[null,...CITIES].map(c=>`<button class="chip" data-act="fCour" data-v="${c||''}" aria-pressed="${(S.f.courier||null)===c}">${c||'Все города'}</button>`).join('')}</div>`:''}
+  ${adminish?`<button class="btn primary" data-act="almSched" style="margin:6px 0">📋 Расписание Алматы → в чат курьеров</button>`:''}
   <div class="kpis"><div class="kpi"><span class="eyebrow">Заказов на руках</span><span class="v">${act.length}</span></div>
   <div class="kpi"><span class="eyebrow">Деньги у вас</span><span class="v" style="color:${cashNow?'var(--warn)':'inherit'}">${money(cashNow)}</span><span class="s">сдать в компанию</span></div></div>
   ${act.length?act.map(step).join(''):'<div class="panel empty">Новых доставок нет. Заказы с оплатой при получении появятся здесь после упаковки.</div>'}
@@ -2451,6 +2452,12 @@ window.incSet=async(id,k,v)=>{const i=S.incidents.find(x=>x.id===id);if(i&&await
 ACT.copyClient=d=>{const i=S.incidents.find(x=>x.id===d.id);if(i)copyText(incClientText(i),'Скопировано')};
 ACT.replStatus=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;const patch={replStatus:d.v};if(d.v==='done')patch.status='done';if(await upd(doc('incidents/'+i.id),patch))toast((REPL_ST[d.v]||[])[0]||'Сохранено')};
 ACT.fCour=d=>{S.f.courier=d.v||null;paint()};
+ACT.almSched=async()=>{const url=S.config.relayUrl;if(!url||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return toast('Не подключена пересылка в Telegram');
+  const ids=S.orders.filter(o=>/алматы|almaty/i.test(o.city||'')&&o.delivery!=='pickup'&&!['cancelled','delivered'].includes(o.stage)).map(o=>o.id);
+  if(!ids.length)return toast('Нет активных доставок по Алматы');
+  try{const token=await firebase.auth().currentUser.getIdToken();
+   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_schedule',ids})});
+   toast(`Расписание отправлено: ${ids.length} дост.`)}catch(e){toast('Не отправилось')}};
 ACT.fMoney=d=>{S.f.money=d.v;paint()};
 ACT.mRange=d=>{const R=moneyRange();S.f.mr=d.v==='custom'?{p:'custom',s:R.s,e:R.e}:{p:d.v};try{localStorage.setItem('teb.mr',JSON.stringify(S.f.mr))}catch(e){}paint()};
 ACT.openOrder=d=>openSheet('order',d.id,true);
