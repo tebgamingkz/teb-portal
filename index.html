@@ -2592,6 +2592,9 @@ const almDue=o=>o.almStop?(+o.cash||0):(isCOD(o)?dueOf(o):0);
 const almTel=p=>telHref(p);
 function almGmaps(seq){const pts=seq.map(almGeo).filter(Boolean);if(!pts.length)return'';const st=ALM.depot||ALM_DEPOT_DEF;const f=p=>p.lat.toFixed(6)+','+p.lng.toFixed(6);
   return 'https://yandex.kz/maps/?mode=routes&rtt=auto&rtext='+[st,...pts,st].map(f).join('~')}
+async function almRefreshChat(id){const o=almFind(id);const url=S.config.relayUrl;if(!o||!url||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return;
+  try{const token=await firebase.auth().currentUser.getIdToken();const item=o.almStop?{id:o.id,kind:CUST[o.kind]||'Задача',ref:o.ref||'',client:o.client||'',phone:o.phone||'',address:almAddr(o),slot:o.deliverySlot||'',cash:+o.cash||0,note:o.almNote||'',geo:almGeo(o),warned:!!o.almWarned}:null;
+   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_warn',id:o.id,warned:!!o.almWarned,item})})}catch(e){}}
 async function almSetWarned(o,on){if(!o)return;if(!!o.almWarned===!!on)return;
   if(!await upd(almRef(o),{almWarned:on?Date.now():null}))return;
   const url=S.config.relayUrl;if(!url||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return;
@@ -2611,7 +2614,7 @@ function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||a
    almAddr(o)?`📍 Адрес: ${almAddr(o)}`:'',pay,'',
    'Пожалуйста, будьте на связи. Спасибо, что выбрали TEB GAMING! 🙏'].filter((x,k,a)=>x!==''||(a[k-1]!==''&&k>0)).join('\n')}
 const almWaLink=(o,c)=>{const n=waNum(o.phone);return n?'https://wa.me/'+n+'?text='+encodeURIComponent(almClientMsg(o,c)):''};
-const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c?`<button class="chip sm" data-act="almText" data-id="${esc(o.id)}" data-c="${esc(c.id)}">💬 Текст клиенту</button>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
+const almTools=(o,movers,c,pos)=>`<div class="almmove">${c&&pos?`<button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="-1"${pos.i===0?' disabled':''}>⬆</button><button class="chip sm" data-act="almUp" data-id="${esc(o.id)}" data-c="${esc(c.id)}" data-d="1"${pos.i>=pos.n-1?' disabled':''}>⬇</button>`:''}${movers||''}${c?`<button class="chip sm" data-act="almText" data-id="${esc(o.id)}" data-c="${esc(c.id)}">💬 Текст клиенту</button>`:''}${c?`<button class="chip sm" data-act="almWarnTog" data-id="${esc(o.id)}">${o.almWarned?'✅ предупреждён':'⚠️ не предупреждён'}</button>`:''}<button class="chip sm" data-act="almEditAddr" data-id="${esc(o.id)}">✏️ Адрес / кв.</button><button class="chip sm" data-act="almNote" data-id="${esc(o.id)}">📝 ${o.almNote?'Примечание ✓':'Примечание'}</button>${almGeo(o)?'':`<button class="chip sm" data-act="almPick" data-id="${esc(o.id)}">📍 На карте</button><button class="chip sm" data-act="almRetry" data-id="${esc(o.id)}">Найти заново</button>`}${o.almStop?`<button class="chip sm" data-act="almCustDone" data-id="${esc(o.id)}">✔ Выполнено</button><button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ удалить</button>`:almIsExtra(o)?`<button class="chip sm" data-act="almDelExtra" data-id="${esc(o.id)}">✕ убрать</button>`:''}</div>`;
 const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
@@ -3018,6 +3021,7 @@ FORM.almaddr=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
   if(addr!==(o.address||'')){patch.address=addr;if(!o.almStop)patch.history=hist(o,'Адрес изменён: '+addr)}
   if(await upd(almRef(o),patch)){closeSheet();
     if(patch.address&&!o.almStop)try{relayOrderEdit({...o,...patch,id:o.id},'Адрес изменён')}catch(e){}
+    setTimeout(()=>almRefreshChat(o.id),600);
     if(pt)toast('Точка сохранена');else{ALM.tried[o.id]=0;ALM.say=o.id;ALM.q=ALM.q.filter(x=>x!==o.id);ALM.q.unshift(o.id);almQueue();toast('Ищу адрес…')}}};
 FORM.almAdd=async(fd,f)=>{const raw=String(fd.get('num')||'').trim();if(!raw)return;
   const ex=almExtra(),day=almDayKey();const added=[],miss=[];
@@ -3037,7 +3041,7 @@ FORM.almcustom=async(fd,f)=>{const kind=fd.get('kind')||'other';const addr=(fd.g
   const ref=col('notes').doc();
   if(await put(ref,data)){closeSheet();toast('Добавлено в план');if(!pt)setTimeout(()=>{ALM.tried[ref.id]=0},0)}};
 FORM.almnote=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
-  if(await upd(almRef(o),{almNote:(fd.get('note')||'').trim()})){closeSheet();toast('Примечание сохранено')}};
+  if(await upd(almRef(o),{almNote:(fd.get('note')||'').trim()})){closeSheet();toast('Примечание сохранено');setTimeout(()=>almRefreshChat(o.id),600)}};
 FORM.almorder=async(fd,f)=>{const C=ALM.cur;const x=C&&C.plan.routes.find(r=>r.c.id===f.dataset.id);if(!x)return;
   const ids=[];String(fd.get('seq')||'').split(/[\s,;]+/).filter(Boolean).forEach(t=>{let o=x.seq.find(z=>String(z.num)===t);if(!o&&/^\d{1,2}$/.test(t))o=x.seq[+t-1];if(o&&!ids.includes(o.id))ids.push(o.id)});
   if(!ids.length)return toast('Не понял порядок');ALM.seqOv[x.c.id]=ids;closeSheet();paint();toast('Порядок обновлён')};
