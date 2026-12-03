@@ -762,6 +762,9 @@ async function boot(){
   const timer=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;paint()}},10000);
   /* one-time data updates shipped with the site, applied once by the first admin who opens it */
 const DATA_PATCHES=[
+ {id:'amir-fired-2026-12-03',label:'Амир (менеджер) уволен: убран из команды, доступ закрыт',run:async()=>{const m=S.team.find(x=>x.role==='manager'&&/^\s*амир\s*$/i.test(x.name||''));if(!m)return true;
+   if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
+   if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}return true}},
  {id:'aruzhan-fired-2026-12-03',label:'Аружан уволена: убрана из команды, доступ закрыт',run:async()=>{const m=S.team.find(x=>/аружан/i.test(x.name||''));if(!m)return true;
    if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
    if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}return true}},
