@@ -664,7 +664,7 @@ const SLOTS=['10:00–13:00','13:00–16:00','16:00–19:00','19:00–22:00'];
 const TIME_CITIES=['Алматы','Астана','Караганда'];
 const UP_GROUPS=['Видеокарта','Память','Накопители','Процессор и охлаждение','Монитор','Периферия','Прочее'];
 const UP_EXCL=['Видеокарта','Периферия'];
-const upFits=(u,k)=>!k||((!u.family||u.family===k.family)&&(!u.requires||(k.specs||[]).some(r=>r[0]===u.requires)));
+const upFits=(u,k)=>!k||((!u.family||u.family===k.family)&&(!u.kits||u.kits.includes(k.id))&&(!u.requires||(k.specs||[]).some(r=>r[0]===u.requires)));
 const upSign=p=>p<0?`−${mln(-p)}`:`+${mln(p)}`;
 function upGroupsHtml(sel,attr,kit){
   const groups=UP_GROUPS.map(g=>[g,S.upgrades.filter(u=>(u.group||'Прочее')===g&&(upFits(u,kit)||sel.includes(u.id))).sort((a,b)=>(+a.order||0)-(+b.order||0))]).filter(x=>x[1].length);
@@ -781,6 +781,17 @@ async function boot(){
   const timer=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;paint()}},10000);
   /* one-time data updates shipped with the site, applied once by the first admin who opens it */
 const DATA_PATCHES=[
+ {id:'nomon-noper-2026-12-03',label:'в калькуляторе: «без монитора» и «без периферии» для комплектов с монитором (по герцовке)',run:async()=>{if(!S.loaded.has('kits'))return false;
+   const hz=k=>{const m=String((k.specs||[]).find(r=>r[0]==='Монитор')?.[1]||'').match(/(\d{3})\s*Гц/i);return m?+m[1]:0};
+   const withMon=S.kits.filter(k=>!k.custom&&k.family!=='Бегамот'&&(k.specs||[]).some(r=>r[0]==='Монитор')&&hz(k));
+   const low=withMon.filter(k=>hz(k)<=200).map(k=>k.id),high=withMon.filter(k=>hz(k)>200).map(k=>k.id);
+   const per=S.kits.filter(k=>!k.custom&&k.family!=='Бегамот'&&k.family!=='Капкара'&&!/hyper\s*x/i.test(k.name||'')&&(k.specs||[]).some(r=>r[0]==='Клавиатура')).map(k=>k.id);
+   const qap=S.kits.filter(k=>k.family==='Капкара'&&(k.specs||[]).some(r=>r[0]==='Клавиатура')).map(k=>k.id);
+   const W=[['dn-nomon-200',{group:'Монитор',name:'Без монитора (200 Гц)',order:1.1,price:-45000,priceInst:null,requires:'Монитор',kits:low}],
+    ['dn-nomon-320',{group:'Монитор',name:'Без монитора (300–320 Гц)',order:1.2,price:-65000,priceInst:null,requires:'Монитор',kits:high}],
+    ['dn-noper-25',{group:'Периферия',name:'Без периферии',order:1.1,price:-25000,priceInst:null,requires:'Клавиатура',kits:per}],
+    ['dn-noper-qap',{group:'Периферия',name:'Без периферии',order:1.2,price:-45000,priceInst:null,requires:'Клавиатура',kits:qap}]];
+   for(const [id,d] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d))return false}return true}},
  {id:'amir-fired-2026-12-03',label:'Амир (менеджер) уволен: убран из команды, доступ закрыт',run:async()=>{const m=S.team.find(x=>x.role==='manager'&&/^\s*амир\s*$/i.test(x.name||''));if(!m)return true;
    if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
    if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}return true}},
@@ -3142,7 +3153,7 @@ function botCatalog(req){const keys=['gpu','cpu','ram','ssd','water','per','mon'
   const res=[];
   for(const k of S.kits){if(k.custom||k.price==null||k.price===''||!(k.specs||[]).length)continue;const kc=botKitComp(k);const add=[],miss=[];
     for(const key of keys){if(botHas(kc,req,key))continue;
-      const fit=ups.filter(x=>(!x.u.family||x.u.family===k.family)&&botUpFits(x.c,req,key,kc)).sort((a,b)=>(+a.u.price)-(+b.u.price))[0];
+      const fit=ups.filter(x=>(!x.u.family||x.u.family===k.family)&&(!x.u.kits||x.u.kits.includes(k.id))&&botUpFits(x.c,req,key,kc)).sort((a,b)=>(+a.u.price)-(+b.u.price))[0];
       if(fit)add.push(fit.u);else miss.push(key)}
     const uniq=[...new Map(add.map(u=>[u.id,u])).values()];
     res.push({k,ups:uniq,miss,total:+k.price+uniq.reduce((a,u)=>a+(+u.price||0),0)})}
@@ -3177,7 +3188,19 @@ function botReply(text){
       ${alt?`<div class="muted small" style="margin-top:6px">Дороже: ${esc(alt.k.name)}${alt.ups.length?' + доплаты':''} — ${botRub(calcOrder({kitId:alt.k.id,upgrades:alt.ups.map(u=>u.id),payType:'cash'}).prices.cash)}</div>`:''}`,
       cash:P.cash,specs:specsTxt,kitId:b.k.id,ups:b.ups.map(u=>u.id)}}
   /* своя сборка: оптовый прайс + маржа */
-  const items=botItems();const margin=BOT.margin!=null?BOT.margin:(+(S.botparts&&S.botparts.margin)||80000);
+  const mgn=BOT.margin!=null?BOT.margin:(+(S.botparts&&S.botparts.margin)||80000);
+  if(S.botparts&&S.botparts.data&&S.botparts.data.cpu){
+    const B=botBuild(t,req,S.botparts,mgn);const adm=S.isAdmin&&!S.viewAs;
+    const why2=cat?'В каталоге такой комплектации нет — собираю из деталей по опту.':'Собираю из деталей по опту.';
+    const rows=B.lines.map(l=>`${esc(botLine(l.label,l.name))}${adm?' <span class="muted">'+botRub(l.price)+'</span>':''}`).join('<br>');
+    const warn=B.miss.length?`<div style="margin-top:6px;color:var(--bad,#d83a3a)">⚠️ ${B.miss.map(esc).join('<br>⚠️ ')}</div>`:'';
+    const specsTxt=B.lines.map(l=>l.label+': '+l.show).join('\n');
+    const first=B.lines.filter(l=>l.label==='Процессор'||l.label==='Видеокарта').map(l=>l.show||l.name).join(' + ');
+    if(B.miss.some(m=>/^(процессор —|видеокарта —)/.test(m)))return{html:`${head}<div>${esc(why2)}</div>${warn}`};
+    return{html:`${head}<div>🛠 <b>Своя сборка</b> · опт${adm?' + маржа '+botRub(mgn):''}</div><div class="small" style="margin-top:4px">${rows}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(B.cost)} · маржа ${botRub(mgn)}</div>`:''}
+      <div style="margin-top:6px">Наличными: <b>${botRub(B.cash)}</b><br>Kaspi: <b>${botRub(up1k(B.cash/.85))}</b> <span class="muted small">от ${botRub(ceil(up1k(B.cash/.85)/24))}/мес на 24</span></div>${warn}`,
+      cash:B.cash,specs:specsTxt,custom:true,title:first}}
+  const items=botItems();const margin=mgn;
   const why=cat?`В каталоге нет такой комплектации — ${cat.keys.length?'считаю по оптовому прайсу':''}.`:'Считаю по оптовому прайсу.';
   if(!items.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">⚠️ Оптовый прайс (Pulser) ещё не загружен.${S.isAdmin?' Нажмите «Прайс» вверху и вставьте список «название — цена».':' Админу нужно загрузить его кнопкой «Прайс».'}</div>`};
   const segs=t.split(/[\n;,+]|\s+и\s+/).map(x=>x.trim()).filter(x=>x.length>1);const got=[],bad=[];
@@ -3190,26 +3213,88 @@ function botReply(text){
   return{html:`${head}<div>🛠 <b>Своя сборка</b> · опт + маржа ${botRub(margin)}</div><div class="small" style="margin-top:4px">${got.map(g=>esc(g.it.n)+(adm?' <span class="muted">'+botRub(g.it.p)+'</span>':'')).join('<br>')}${base?`<br>Плата+БП+корпус+кулер${adm?' <span class="muted">'+botRub(base)+'</span>':''}`:''}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(cost)}</div>`:''}
     <div style="margin-top:6px">Наличными: <b>${botRub(cash)}</b><br>Kaspi: <b>${botRub(up1k(cash/.85))}</b> <span class="muted small">от ${botRub(ceil(up1k(cash/.85)/24))}/мес на 24</span></div>${warn}${nobase}`,
     cash,specs:specsTxt,custom:true}}
-function botGreet(){if(!BOT.msgs.length)BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала посчитаю по каталогу и доплатам, а если такого там нет — по оптовому прайсу + маржа 80 000 ₸. Своё: «маржа 100к». Начните с «своя», чтобы считать с нуля по опту.'})}
+
+/* ---- сборка ПК из деталей: опт Pulser + стандарты Адиля ---- */
+const botMin=(arr,f)=>arr.filter(f).sort((a,b)=>a.p-b.p)[0]||null;
+function botSock(k){k=String(k||'');if(/^1[234]\d{3}[a-z]*$/.test(k))return 'S1700';if(/^1[01]\d{3}[a-z]*$/.test(k))return 'S1200';if(/^2\d{2}[a-z]*$/.test(k))return 'S1851';
+  const n=parseInt(k);if(n>=7000&&n<10000)return 'AM5';if(n>=1000&&n<7000)return 'AM4';return ''}
+const botLine=(label,name)=>(!name||name===label?label:label+': '+name);
+const botShortRam=n=>String(n).split(' МГц')[0]+' МГц';
+function botBuild(t,req,P,margin){
+  const D=P.data,STD=P.std||{};const lines=[],miss=[];let cost=0;const txt=botNorm(t);
+  const add=(label,name,price,show)=>{lines.push({label,name,price,show:show||name});cost+=price};
+  /* процессор */
+  let cpu=req.cpu?D.cpu.find(c=>c.k===req.cpu):null,sock='';
+  if(cpu){add('Процессор',cpu.n,cpu.p);sock=cpu.s}
+  else if(req.cpu){const it=botMatchPart(req.cpu,botItems());sock=botSock(req.cpu);
+    if(it)add('Процессор',it.n,it.p);else miss.push('процессор '+req.cpu.toUpperCase()+' (нет в прайсе Pulser — добавьте строкой в «Прайс»)')}
+  else miss.push('процессор — какой нужен?');
+  const hi=!!req.cpu&&(/x3d|k$|kf$/.test(req.cpu)||/^(14[7-9]|13[7-9]|12[79])/.test(req.cpu)||/^(7[7-9]|9[0-9])\d\d/.test(req.cpu));
+  /* память */
+  const ddr=(req.ram&&req.ram.ddr)||((sock==='AM5'||sock==='S1851')?5:4),gb=(req.ram&&req.ram.gb)||16;
+  const ram=botMin(D.ram,r=>r.d===ddr&&r.g===gb);
+  if(ram)add('ОЗУ',ram.n,ram.p,botShortRam(ram.n));else miss.push('ОЗУ DDR'+ddr+' '+gb+' ГБ нет в прайсе');
+  /* плата */
+  if(sock){const x3=/x3d/.test(req.cpu||'')||/k$|kf$/.test(req.cpu||'');
+    let mb=botMin(D.mb,m=>m.s===sock&&m.d===ddr&&(!x3||/B650|B850|X870|Z\d{3}|B760|B550|X570/.test(m.n)));
+    if(!mb)mb=botMin(D.mb,m=>m.s===sock&&m.d===ddr);
+    if(mb)add('Материнская плата',mb.n,mb.p);else miss.push('материнская плата под '+sock+' DDR'+ddr+' нет в прайсе')}
+  /* охлаждение */
+  if(req.water){const w=botMin(D.cooler,c=>c.w);if(w)add('Охлаждение',w.n+' (водяное)',w.p,w.n)}
+  else{const c=hi?STD.coolerHi:STD.cooler;if(c)add('Охлаждение',c.n,c.p)}
+  /* видеокарта */
+  if(req.gpu){const b=req.gpu.base;const nw=/нов/.test(txt);let g=null;
+    if(!nw&&STD.used&&STD.used[b])g=STD.used[b];else if(STD.gpu&&STD.gpu[b])g=STD.gpu[b];
+    if(g)add('Видеокарта',g.n,g.p);
+    else{const pg=botMin(D.gpu,x=>x.b===b&&(!req.gpu.vram||x.v===req.gpu.vram));
+      if(pg)add('Видеокарта',pg.n,pg.p,pg.n.replace(/ \([^)]*\)$/,''));else miss.push('видеокарта '+b.toUpperCase()+' нет в прайсе — назовите цену')}}
+  else miss.push('видеокарта — какая нужна?');
+  /* SSD */
+  const sz=req.ssd||512;const ssd=botMin(D.ssd,s=>s.t==='nvme'&&s.g===sz)||botMin(D.ssd,s=>s.t==='nvme'&&s.g>=sz);
+  if(ssd)add('SSD',ssd.n,ssd.p,ssd.n.split(' ').slice(0,3).join(' '));else miss.push('SSD '+sz+' ГБ нет в прайсе');
+  /* блок питания, корпус */
+  const w=txt.match(/(\d{3,4})\s*(?:вт|w)\b/);const wn=w?+w[1]:0;
+  if(wn&&wn!==650){const ps=botMin(D.psu,x=>x.w>=wn);if(ps)add('Блок питания',ps.n,ps.p);else miss.push('БП '+wn+' Вт нет в прайсе')}
+  else if(STD.psu)add('Блок питания',STD.psu.n,STD.psu.p);
+  if(STD.case)add('Корпус',STD.case.n,STD.case.p);
+  /* допы */
+  const hd=txt.match(/hdd\s*(\d)\s*(?:тб|tb)|(\d)\s*(?:тб|tb)\s*hdd/);if(hd){const h=STD.hdd&&STD.hdd[(+(hd[1]||hd[2]))*1000];if(h)add('HDD',h.n,h.p);else miss.push('HDD '+(hd[1]||hd[2])+' ТБ — нет цены')}
+  if(STD.wifi)add('Wi-Fi адаптер',STD.wifi.n,STD.wifi.p,STD.wifi.n);
+  const all=/периферия|комплект периферии/.test(txt);
+  if((all||/клавиатур/.test(txt))&&STD.kb)add('Клавиатура',STD.kb.n,STD.kb.p);
+  if((all||/мыш[ьк]/.test(txt))&&STD.mouse)add('Мышь',STD.mouse.n,STD.mouse.p);
+  if((all||/наушник|гарнитур/.test(txt))&&STD.headset)add('Наушники',STD.headset.n,STD.headset.p);
+  if((all||/коврик/.test(txt))&&STD.pad)add('Коврик',STD.pad.n,STD.pad.p);
+  if(req.mon){const sm=txt.match(/(\d{2}(?:[.,]\d)?)\s*(?:"|дюйм|'')/),hz=txt.match(/(\d{2,3})\s*(?:гц|hz)/);const need=hz?+hz[1]:100;
+    const m320=need>=300&&STD.mon320;if(m320)add('Монитор',m320.n,m320.p);else{const m=botMin(D.mon,x=>x.h>=need&&(!sm||Math.abs(x.i-parseFloat(sm[1].replace(',','.')))<=1.5));if(m)add('Монитор',m.n,m.p);else miss.push('монитор — нет подходящего в прайсе')}}
+  const cash=up1k(cost+margin);
+  return{lines,miss,cost,cash}}
+function botGreet(){if(!BOT.msgs.length)BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала ищу в каталоге с доплатами. Если такого нет, собираю по опту Pulser: плата, ОЗУ 16, SSD 512, БП, корпус, кулер и Wi-Fi — всё добавлю сам, плюс маржа 80 000 ₸. Хотите именно такую сборку — начните со слова «своя». Маржа: «маржа 100к». Периферия: добавьте «периферия».'})}
 SHEET.bot=()=>{botGreet();
   return `${head('Бот · считать',S.isAdmin?'':'')}<div style="display:flex;justify-content:flex-end;margin:-6px 0 6px">${S.isAdmin&&!S.viewAs?'<button class="btn sm" data-act="botPrice">Прайс (опт)</button>':''}</div>
   <div class="botmsgs" id="botMsgs">${BOT.msgs.map((m,i)=>m.r==='u'?`<div class="bm u">${esc(m.t)}</div>`:`<div class="bm b">${m.html}${m.cash?`<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="botCopy" data-i="${i}">Скопировать клиенту</button><button class="btn sm primary" data-act="botOrder" data-i="${i}">Оформить</button></div>`:''}</div>`).join('')}</div>
   <form class="botin" data-form="bot"><textarea class="inp" name="text" id="botIn" rows="2" required autocomplete="off" placeholder="Что хочет клиент…"></textarea><button class="btn primary" type="submit">Считать</button></form>`};
-SHEET.botPrice=()=>`${head('Оптовый прайс','вставьте строки «название — цена в ₸»')}<form data-form="botPrice" class="form" style="display:flex;flex-direction:column;gap:10px">
-  <textarea class="inp" name="text" rows="14" style="min-height:260px;font-size:13px" placeholder="AMD Ryzen 5 7500F — 78500&#10;RTX 5070 12GB — 285000&#10;DDR5 32GB 6000 — 62000">${esc(S.botparts&&S.botparts.text||'')}</textarea>
-  <div class="grid2"><div class="field"><label>Маржа, ₸</label><input class="inp num" name="margin" inputmode="numeric" value="${esc((S.botparts&&S.botparts.margin)||80000)}"></div>
-  <div class="field"><label>Плата+БП+корпус+кулер, ₸</label><input class="inp num" name="base" inputmode="numeric" value="${esc((S.botparts&&S.botparts.base)||'')}" placeholder="опт, один набор"></div></div>
-  <div class="muted small">Сейчас распознано строк: ${botItems().length}. Название и цену разделяйте « — », «;», «|» или табом.</div><button class="btn primary" type="submit" style="min-height:48px">Сохранить прайс</button></form>`;
+const botStdLeaves=(o,pre)=>Object.entries(o||{}).flatMap(([k,v])=>v&&v.p!=null?[[(pre?pre+'.':'')+k,v]]:botStdLeaves(v,(pre?pre+'.':'')+k));
+SHEET.botPrice=()=>{const P=S.botparts||{};const cnt=P.data?Object.values(P.data).reduce((a,x)=>a+x.length,0):0;
+  return `${head('Оптовый прайс и стандарты',P.src?esc(P.src)+' · '+cnt+' позиций':'прайс не загружен')}<form data-form="botPrice" class="form" style="display:flex;flex-direction:column;gap:10px">
+  <div class="field"><label>Загрузить файл прайса (.json, который прислал Claude)</label><input class="inp" type="file" name="file" accept=".json,application/json"></div>
+  <div class="grid2"><div class="field"><label>Маржа, ₸</label><input class="inp num" name="margin" inputmode="numeric" value="${esc(P.margin||80000)}"></div><div></div></div>
+  ${P.std?`<div class="section-h"><h2 style="font-size:16px">Стандартные цены (себестоимость)</h2></div><div class="grid2">${botStdLeaves(P.std).map(([k,v])=>`<div class="field"><label>${esc(v.n)}</label><input class="inp num" name="std:${esc(k)}" inputmode="numeric" value="${esc(v.p)}"></div>`).join('')}</div>`:''}
+  <div class="field"><label>Свои позиции (если нет у Pulser): «название — цена», по строке</label><textarea class="inp" name="text" rows="6" style="font-size:13px" placeholder="AMD Ryzen 5 7500F — 78500&#10;AMD Ryzen 7 9800X3D — 250000">${esc(P.text||'')}</textarea></div>
+  <div class="muted small">Своих строк распознано: ${botItems().length}.</div><button class="btn primary" type="submit" style="min-height:48px">Сохранить</button></form>`};
 ACT.openBot=()=>openSheet('bot',null);
 ACT.botPrice=()=>openSheet('botPrice',null);
 ACT.botCopy=d=>{const m=BOT.msgs[+d.i];if(m)copyText(customClientText({specs:m.specs,price:m.cash}))};
 ACT.botOrder=d=>{const m=BOT.msgs[+d.i];if(!m)return;closeSheet();
-  if(m.custom)openSheet('orderForm',{prefill:{kitId:'custom',product:String(m.specs||'').split('\n')[0].slice(0,120),amount:m.cash,payType:'cash',note:m.specs,amountManual:true}});
+  if(m.custom)openSheet('orderForm',{prefill:{kitId:'custom',product:(m.title?('ПК: '+m.title):String(m.specs||'').split('\n')[0]).slice(0,120),amount:m.cash,payType:'cash',note:m.specs,amountManual:true}});
   else openSheet('orderForm',{prefill:{kitId:m.kitId,upgrades:m.ups,qty:1,payType:'cash'}})};
 FORM.bot=fd=>{const t=String(fd.get('text')||'').trim();if(!t)return;BOT.msgs.push({r:'u',t});let r;try{r=botReply(t)}catch(e){r={html:'Не получилось посчитать: '+esc(e.message||e)}}
   BOT.msgs.push({r:'b',...r});openSheet('bot',null);setTimeout(()=>{const el=document.getElementById('botMsgs');if(el&&el.lastElementChild)el.lastElementChild.scrollIntoView({block:'start'});const i=document.getElementById('botIn');if(i)i.focus()},50)};
-FORM.botPrice=async fd=>{const text=String(fd.get('text')||'');const n=text.split('\n').map(botParseLine).filter(Boolean).length;const bad=text.split('\n').filter(l=>l.trim()&&!botParseLine(l)).length;
-  if(await put(doc('config/botparts'),{text,margin:num(fd.get('margin'))||80000,base:num(fd.get('base'))||0,at:Date.now(),by:whoId()})){closeSheet();toast(`Прайс сохранён: ${n} позиций${bad?', не распознано '+bad:''}`)}};
+FORM.botPrice=async fd=>{const old=S.botparts||{};let doc2={...old};
+  const f=fd.get('file');if(f&&f.size){try{const j=JSON.parse(await f.text());if(!j.data||!j.data.cpu)throw new Error('не тот файл');doc2={...doc2,data:j.data,src:j.src||'',std:{...(j.std||{}),...(old.std&&!j.std?old.std:{})}};if(j.margin&&!old.margin)doc2.margin=j.margin}catch(e){return toast('Файл не подошёл: '+(e.message||e))}}
+  for(const [k,v] of fd.entries()){if(!k.startsWith('std:'))continue;const path=k.slice(4).split('.');let o=doc2.std=JSON.parse(JSON.stringify(doc2.std||{}));for(const q of path.slice(0,-1))o=o&&o[q];const leaf=o&&o[path[path.length-1]];const n=num(v);if(leaf&&n!=null)leaf.p=n}
+  doc2.text=String(fd.get('text')||'');doc2.margin=num(fd.get('margin'))||80000;doc2.at=Date.now();doc2.by=whoId();
+  if(await put(doc('config/botparts'),doc2)){closeSheet();toast('Прайс сохранён')}};
 
 ACT.wizFix=()=>wizFinish(false);
 FORM.wiz=fd=>{const a=S.wiz.a;for(const [k,v] of fd.entries())a[k]=String(v).trim();const st=wizSteps(a);if(st[S.wiz.i]==='specs')return wizFinish(true);wizAdvance()};
