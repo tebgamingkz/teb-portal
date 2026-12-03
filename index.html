@@ -3202,7 +3202,7 @@ function botReply(text){
       cash:B.cash,specs:specsTxt,custom:true,title:first}}
   const items=botItems();const margin=mgn;
   const why=cat?`В каталоге нет такой комплектации — ${cat.keys.length?'считаю по оптовому прайсу':''}.`:'Считаю по оптовому прайсу.';
-  if(!items.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">⚠️ Оптовый прайс (Pulser) ещё не загружен.${S.isAdmin?' Нажмите «Прайс» вверху и вставьте список «название — цена».':' Админу нужно загрузить его кнопкой «Прайс».'}</div>`};
+  if(!items.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">⚠️ Оптовый прайс ещё не загружен.${S.isAdmin?' Нажмите «Прайс» вверху и вставьте список «название — цена».':' Админу нужно загрузить его кнопкой «Прайс».'}</div>`};
   const segs=t.split(/[\n;,+]|\s+и\s+/).map(x=>x.trim()).filter(x=>x.length>1);const got=[],bad=[];
   for(const s of segs){const it=botMatchPart(s,items);if(it){if(!got.find(g=>g.it===it))got.push({it,s})}else bad.push(s)}
   const base=+(S.botparts&&S.botparts.base)||0;const cost=got.reduce((a,g)=>a+g.it.p,0)+base;
@@ -3214,7 +3214,7 @@ function botReply(text){
     <div style="margin-top:6px">Наличными: <b>${botRub(cash)}</b><br>Kaspi: <b>${botRub(up1k(cash/.85))}</b> <span class="muted small">от ${botRub(ceil(up1k(cash/.85)/24))}/мес на 24</span></div>${warn}${nobase}`,
     cash,specs:specsTxt,custom:true}}
 
-/* ---- сборка ПК из деталей: опт Pulser + стандарты Адиля ---- */
+/* ---- сборка ПК из деталей: опт поставщика + стандарты Адиля ---- */
 const botMin=(arr,f)=>arr.filter(f).sort((a,b)=>a.p-b.p)[0]||null;
 function botSock(k){k=String(k||'');if(/^1[234]\d{3}[a-z]*$/.test(k))return 'S1700';if(/^1[01]\d{3}[a-z]*$/.test(k))return 'S1200';if(/^2\d{2}[a-z]*$/.test(k))return 'S1851';
   const n=parseInt(k);if(n>=7000&&n<10000)return 'AM5';if(n>=1000&&n<7000)return 'AM4';return ''}
@@ -3227,7 +3227,7 @@ function botBuild(t,req,P,margin){
   let cpu=req.cpu?D.cpu.find(c=>c.k===req.cpu):null,sock='';
   if(cpu){add('Процессор',cpu.n,cpu.p);sock=cpu.s}
   else if(req.cpu){const it=botMatchPart(req.cpu,botItems());sock=botSock(req.cpu);
-    if(it)add('Процессор',it.n,it.p);else miss.push('процессор '+req.cpu.toUpperCase()+' (нет в прайсе Pulser — добавьте строкой в «Прайс»)')}
+    if(it)add('Процессор',it.n,it.p);else miss.push('процессор '+req.cpu.toUpperCase()+' (нет в прайсе поставщика — добавьте строкой в «Прайс»)')}
   else miss.push('процессор — какой нужен?');
   const hi=!!req.cpu&&(/x3d|k$|kf$/.test(req.cpu)||/^(14[7-9]|13[7-9]|12[79])/.test(req.cpu)||/^(7[7-9]|9[0-9])\d\d/.test(req.cpu));
   /* память */
@@ -3269,18 +3269,18 @@ function botBuild(t,req,P,margin){
     const m320=need>=300&&STD.mon320;if(m320)add('Монитор',m320.n,m320.p);else{const m=botMin(D.mon,x=>x.h>=need&&(!sm||Math.abs(x.i-parseFloat(sm[1].replace(',','.')))<=1.5));if(m)add('Монитор',m.n,m.p);else miss.push('монитор — нет подходящего в прайсе')}}
   const cash=up1k(cost+margin);
   return{lines,miss,cost,cash}}
-function botGreet(){if(!BOT.msgs.length)BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала ищу в каталоге с доплатами. Если такого нет, собираю по опту Pulser: плата, ОЗУ 16, SSD 512, БП, корпус, кулер и Wi-Fi — всё добавлю сам, плюс маржа 80 000 ₸. Хотите именно такую сборку — начните со слова «своя». Маржа: «маржа 100к». Периферия: добавьте «периферия».'})}
+function botGreet(){if(!BOT.msgs.length)BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала ищу в каталоге с доплатами. Если такого нет, собираю по опту: плата, ОЗУ 16, SSD 512, БП, корпус, кулер и Wi-Fi — всё добавлю сам, плюс маржа 80 000 ₸. Хотите именно такую сборку — начните со слова «своя». Маржа: «маржа 100к». Периферия: добавьте «периферия».'})}
 SHEET.bot=()=>{botGreet();
   return `${head('Бот · считать',S.isAdmin?'':'')}<div style="display:flex;justify-content:flex-end;margin:-6px 0 6px">${S.isAdmin&&!S.viewAs?'<button class="btn sm" data-act="botPrice">Прайс (опт)</button>':''}</div>
   <div class="botmsgs" id="botMsgs">${BOT.msgs.map((m,i)=>m.r==='u'?`<div class="bm u">${esc(m.t)}</div>`:`<div class="bm b">${m.html}${m.cash?`<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="botCopy" data-i="${i}">Скопировать клиенту</button><button class="btn sm primary" data-act="botOrder" data-i="${i}">Оформить</button></div>`:''}</div>`).join('')}</div>
   <form class="botin" data-form="bot"><textarea class="inp" name="text" id="botIn" rows="2" required autocomplete="off" placeholder="Что хочет клиент…"></textarea><button class="btn primary" type="submit">Считать</button></form>`};
 const botStdLeaves=(o,pre)=>Object.entries(o||{}).flatMap(([k,v])=>v&&v.p!=null?[[(pre?pre+'.':'')+k,v]]:botStdLeaves(v,(pre?pre+'.':'')+k));
 SHEET.botPrice=()=>{const P=S.botparts||{};const cnt=P.data?Object.values(P.data).reduce((a,x)=>a+x.length,0):0;
-  return `${head('Оптовый прайс и стандарты',P.src?esc(P.src)+' · '+cnt+' позиций':'прайс не загружен')}<form data-form="botPrice" class="form" style="display:flex;flex-direction:column;gap:10px">
+  return `${head('Оптовый прайс и стандарты',P.src?esc(String(P.src).replace(/pulser/ig,'поставщик'))+' · '+cnt+' позиций':'прайс не загружен')}<form data-form="botPrice" class="form" style="display:flex;flex-direction:column;gap:10px">
   <div class="field"><label>Загрузить файл прайса (.json, который прислал Claude)</label><input class="inp" type="file" name="file" accept=".json,application/json"></div>
   <div class="grid2"><div class="field"><label>Маржа, ₸</label><input class="inp num" name="margin" inputmode="numeric" value="${esc(P.margin||80000)}"></div><div></div></div>
   ${P.std?`<div class="section-h"><h2 style="font-size:16px">Стандартные цены (себестоимость)</h2></div><div class="grid2">${botStdLeaves(P.std).map(([k,v])=>`<div class="field"><label>${esc(v.n)}</label><input class="inp num" name="std:${esc(k)}" inputmode="numeric" value="${esc(v.p)}"></div>`).join('')}</div>`:''}
-  <div class="field"><label>Свои позиции (если нет у Pulser): «название — цена», по строке</label><textarea class="inp" name="text" rows="6" style="font-size:13px" placeholder="AMD Ryzen 5 7500F — 78500&#10;AMD Ryzen 7 9800X3D — 250000">${esc(P.text||'')}</textarea></div>
+  <div class="field"><label>Свои позиции (если нет у поставщика): «название — цена», по строке</label><textarea class="inp" name="text" rows="6" style="font-size:13px" placeholder="AMD Ryzen 5 7500F — 78500&#10;AMD Ryzen 7 9800X3D — 250000">${esc(P.text||'')}</textarea></div>
   <div class="muted small">Своих строк распознано: ${botItems().length}.</div><button class="btn primary" type="submit" style="min-height:48px">Сохранить</button></form>`};
 ACT.openBot=()=>openSheet('bot',null);
 ACT.botPrice=()=>openSheet('botPrice',null);
