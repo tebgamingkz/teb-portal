@@ -696,6 +696,8 @@ const role=()=>S.isAdmin?(S.viewAs||'admin'):(member()?.role||null);
 const whoId=()=>member()?.id||(S.isAdmin?'admin':'u');
 const nameOf=id=>id==='admin'?'Админ':(S.team.find(m=>m.id===id)?.name||'—');
 const builders=()=>S.team.filter(m=>m.role==='builder'&&m.active!==false).sort((a,b)=>(!!a.placeholder)-(!!b.placeholder));
+/* работающие сотрудники нужных ролей для выпадающих списков; keep — уже выбранный (чтобы старая запись не потеряла «кто продал») */
+const staff=(roles,keep)=>S.team.filter(m=>roles.includes(m.role)&&(m.active!==false||(keep&&m.id===keep)));
 const realBuilders=()=>builders().filter(b=>!b.placeholder);
 const isLead=()=>!!member()?.lead||(S.isAdmin&&member()?.role!=='builder');
 /* Назначать и переназначать сборки может любой сборщик, старший и админ */
@@ -768,6 +770,14 @@ const DATA_PATCHES=[
  {id:'aruzhan-fired-2026-12-03',label:'Аружан уволена: убрана из команды, доступ закрыт',run:async()=>{const m=S.team.find(x=>/аружан/i.test(x.name||''));if(!m)return true;
    if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
    if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}return true}},
+ {id:'staff-cleanup-2026-12-03',label:'бывшие сотрудники (Амир, Аружан, Дима) убраны из списков, доступ закрыт',run:async()=>{if(!S.loaded.has('team'))return false;
+   const gone=m=>m.role!=='admin'&&m.active!==false&&/(^|[^а-яёa-z])(амир|аружан|дима)($|[^а-яёa-z])/.test(String(m.name||'').toLowerCase());
+   for(const m of S.team.filter(gone)){if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
+     if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}}return true}},
+ {id:'elnura-added-2026-12-03',label:'Ельнура добавлена в команду (менеджер)',run:async()=>{if(!S.loaded.has('team'))return false;
+   const ex=S.team.find(m=>/(^|[^а-яё])[эеё]л[ьъ]?нур/.test(String(m.name||'').toLowerCase()));
+   if(ex)return ex.active===false?await upd(doc('team/'+ex.id),{active:true}):true;
+   return await put(doc('team/elnura'),{active:true,city:'',lead:false,name:'Ельнура',role:'manager',userId:null})}},
  {id:'builder-zero-2026-11-25',label:'сборщик «0» для заказов без сборщика',writes:[['team/zero',{active:true,city:'',lead:false,name:'0',role:'builder',userId:null,placeholder:true}]]},
  {id:'m40k-30k-2026-11-23',label:'маржа 30 тыс у заказа на 40 тыс',run:async()=>{const m=S.orders.filter(o=>o.stage!=='cancelled'&&+o.amount>=35000&&+o.amount<=45000&&saleDay(o)>='2026-11-22');
    if(m.length!==1)return false;return await put(doc('margins/'+m[0].id),{margin:30000,at:Date.now()})}},
@@ -794,7 +804,7 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   const done=name=>{S.loaded.add(name);if(!S.ready&&['team','orders'].every(n=>S.loaded.has(n))){S.ready=true;clearTimeout(timer)}schedulePaint()};
   const subCol=(name,q,map)=>q.onSnapshot(snap=>{map(snap.docs.map(d=>({id:d.id,...d.data()})));if(!snap.metadata.fromCache)done(name);else schedulePaint()},e=>{done(name)});
   subCol('team',col('team'),a=>S.team=a.sort((x,y)=>(x.name||'').localeCompare(y.name||'','ru')));
-  subCol('orders',col('orders').orderBy('createdAt','desc').limit(500),a=>{S.orders=a;trackSync(a);setTimeout(()=>{if(typeof runPatches==='function')runPatches()},0)});
+  subCol('orders',col('orders').orderBy('createdAt','desc').limit(500),a=>{S.orders=a;trackSync(a);setTimeout(()=>{if(typeof runPatches==='function')runPatches()},0);setTimeout(()=>{if(S.ready&&typeof almSyncUpcoming==='function')almSyncUpcoming()},4000)});
   subCol('notes',col('notes').orderBy('updatedAt','desc').limit(1000),a=>{S.almStops=a.filter(n=>n.almStop);S.notes=a.filter(n=>!n.almStop)});
   subCol('incidents',col('incidents').orderBy('createdAt','desc').limit(200),a=>S.incidents=a);
   subCol('pre',col('leads').where('pre','==',true).limit(500),a=>S.pre=a.filter(x=>x.pre));
@@ -1312,6 +1322,17 @@ async function relayOrderEdit(o,note){const url=S.config.relayUrl;if(!url||S.con
    const head=o.stage==='cancelled'?'❌ ЗАКАЗ ОТМЕНЁН\n\n':'';
    await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'order_edit',order:{id:o.id},text:head+chatText(o),note:note||''})});
   }catch(e){console.warn('relay edit',e)}}
+/* Сверка доставок по Алматы: при открытии портала (не чаще раза в 30 минут с устройства) шлём в пересылку ближайшие 2 недели.
+   Пересылка ставит их в очередь: карточка уйдёт в чат доставки в назначенный день, «Заказы» получают её сразу при создании. */
+async function almSyncUpcoming(){const url=S.config.relayUrl;if(!url||S.config.relayTg===false||typeof firebase==='undefined'||!firebase.auth||!firebase.auth().currentUser)return;
+  if(!['admin','manager'].includes(role()))return;
+  try{const last=+localStorage.getItem('teb.almsync')||0;if(Date.now()-last<30*60000)return;
+   const t=todayKey(),to=addDays(t,14);
+   const ids=S.orders.filter(o=>almEligible(o)&&o.deliveryDate&&o.deliveryDate>=t&&o.deliveryDate<=to).sort((a,b)=>a.deliveryDate<b.deliveryDate?-1:a.deliveryDate>b.deliveryDate?1:0).slice(0,30).map(o=>o.id);
+   if(!ids.length)return;
+   localStorage.setItem('teb.almsync',String(Date.now()));
+   const token=await firebase.auth().currentUser.getIdToken();
+   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token,kind:'alm_sync',ids})})}catch(e){}}
 function chatText(o){
   const k=kitOf(o.kitId);const ups=(o.upgrades||[]).map(upOf).filter(Boolean);
   const L=[`Номер заказа: ${o.num}`,`📦 Товар - ${o.product||k?.name||''}${(+o.qty||1)>1?` × ${o.qty} шт`:''}`];
@@ -1365,7 +1386,7 @@ VIEW.notes=()=>{
   Object.values(g).forEach(a=>a.sort((x,y)=>(x.remindAt||x.updatedAt||0)-(y.remindAt||y.updatedAt||0)));
   const done=base.filter(n=>n.status==='done').slice(0,30);
   const showWho=who==='all';
-  const mgrs=S.team.filter(m=>['manager','admin'].includes(m.role));
+  const mgrs=staff(['manager','admin'],who);
   const block=(title,arr,cls)=>arr.length?`<div class="section-h"><h2 ${cls?`style="color:var(--${cls})"`:''}>${title}</h2><span class="spacer"></span><span class="muted small num">${arr.length}</span></div><div class="list">${arr.map(n=>noteRow(n,showWho)).join('')}</div>`:'';
   return `<div class="desk2"><div>
   <div class="section-h"><h2 style="font-size:18px">Заметки</h2><span class="spacer"></span>
@@ -1915,7 +1936,8 @@ VIEW.team=()=>{
   return `${S.requests.length?`<div class="section-h"><h2>Заявки на доступ</h2></div><div class="list">${S.requests.map(r=>`<div class="row" style="cursor:default"><div class="main"><div class="t1">${esc(r.memberId?nameOf(r.memberId):r.name||'Без имени')}<span class="pill accent">${esc(ROLES[r.role]||'')}</span></div><div class="t2">${r.at?fmtDT(r.at):''}</div></div><button class="btn sm primary" data-act="approve" data-id="${esc(r.id)}">Принять</button><button class="btn sm danger" data-act="reject" data-id="${esc(r.id)}">Нет</button></div>`).join('')}</div>`:''}
   ${S.team.length?'':'<div class="panel" style="display:flex;flex-direction:column;gap:10px;border-color:var(--accent)"><b>База пустая — загрузите данные</b><span class="muted small">Выберите файл teb-data.json: команда, комплекты, цены, склад, план.</span><button class="btn primary" data-act="importData">Импорт данных из файла</button></div>'}<div class="section-h"><h2>Команда</h2><span class="spacer"></span><button class="btn sm" data-act="importData">Импорт</button><button class="btn sm" data-act="editMember">${icon('plus')}Сотрудник</button></div>
   ${member()?'':`<div class="hint">Вы вошли как администратор. Отметьте себя в списке («Это я»), чтобы ваши действия подписывались вашим именем.</div>`}
-  ${groups.map(g=>{const ms=S.team.filter(m=>m.role===g);if(!ms.length)return'';return `<div class="eyebrow">${ROLES[g]}ы</div><div class="list">${ms.map(m=>`<div class="row" style="cursor:default"><div class="main" data-act="editMember" data-id="${esc(m.id)}" style="cursor:pointer"><div class="t1">${esc(m.name)}${m.lead?'<span class="pill accent">главный</span>':''}${m.active===false?'<span class="pill">неактивен</span>':''}</div><div class="t2">${esc([m.city,m.userId?'аккаунт привязан':'нет аккаунта'].filter(Boolean).join(' · '))}</div></div>${!member()&&!m.userId?`<button class="btn sm" data-act="itsMe" data-id="${esc(m.id)}">Это я</button>`:''}</div>`).join('')}</div>`}).join('')}
+  ${groups.map(g=>{const ms=S.team.filter(m=>m.role===g&&m.active!==false);if(!ms.length)return'';return `<div class="eyebrow">${ROLES[g]}ы</div><div class="list">${ms.map(m=>`<div class="row" style="cursor:default"><div class="main" data-act="editMember" data-id="${esc(m.id)}" style="cursor:pointer"><div class="t1">${esc(m.name)}${m.lead?'<span class="pill accent">главный</span>':''}${m.active===false?'<span class="pill">неактивен</span>':''}</div><div class="t2">${esc([m.city,m.userId?'аккаунт привязан':'нет аккаунта'].filter(Boolean).join(' · '))}</div></div>${!member()&&!m.userId?`<button class="btn sm" data-act="itsMe" data-id="${esc(m.id)}">Это я</button>`:''}</div>`).join('')}</div>`}).join('')}
+  ${(()=>{const gone=S.team.filter(m=>m.active===false&&!m.placeholder);return gone.length?`<details><summary class="muted small" style="cursor:pointer">Бывшие сотрудники (${gone.length})</summary><div class="list" style="margin-top:8px">${gone.map(m=>`<div class="row" style="cursor:default"><div class="main" data-act="editMember" data-id="${esc(m.id)}" style="cursor:pointer"><div class="t1">${esc(m.name)}<span class="pill">${esc(ROLES[m.role]||'')}</span></div><div class="t2">не работает — старые заказы и продажи остаются под этим именем</div></div></div>`).join('')}</div></details>`:''})()}
   <div class="section-h"><h2>График на неделю</h2></div>${schedTable(true)}
   <div class="section-h"><h2>Зарплата менеджеров: план и бонус</h2></div>
   <div class="desk2"><div>${payAdminForms().split('</form>')[1]}</form></div><div>${payAdminForms().split('</form>')[0]}</form></div></div>
@@ -2186,9 +2208,9 @@ SHEET.orderForm=arg=>{
     <div class="grid2" data-show="prepaid"><div class="field"><label for="of-pre">Уже оплачено, ₸</label><input class="inp num" id="of-pre" name="prepaid" inputmode="numeric" value="${esc(o.prepaid||'')}"></div><div class="field"><label>Остаток к оплате</label><div class="inp num" id="of-rest" style="display:flex;align-items:center">—</div></div></div></div>
    <div class="field"><label>Подарки</label><div class="checks">${Object.keys(GIFTS).map(g=>`<label class="check"><input type="checkbox" name="gifts" value="${esc(g)}" ${(o.gifts||[]).includes(g)||(!arg?.id&&g===AUTO_GIFT)?'checked':''}>${esc(g)}</label>`).join('')}</div></div>
    <div class="field"><label for="of-sd">Дата продажи</label><input class="inp" type="date" id="of-sd" name="soldDate" required value="${esc(o.soldDate||(o.createdAt?dayKey(o.createdAt):dayKey(Date.now())))}" max="${dayKey(Date.now())}"><div class="small muted">По этой дате заказ идёт в аналитику и зарплату. Продал вчера — поставь вчера.</div></div>
-   <div class="field"><label for="of-sold">Кто продал</label><select class="inp" id="of-sold" name="soldBy">${S.team.filter(m=>['manager','admin'].includes(m.role)).map(m=>opt(m.id,m.name,o.soldBy||o.createdBy||whoId())).join('')}${S.team.some(m=>m.id===whoId())?'':opt(whoId(),nameOf(whoId()),o.soldBy||whoId())}</select></div>
+   <div class="field"><label for="of-sold">Кто продал</label><select class="inp" id="of-sold" name="soldBy">${staff(['manager','admin'],o.soldBy||o.createdBy).map(m=>opt(m.id,m.name,o.soldBy||o.createdBy||whoId())).join('')}${S.team.some(m=>m.id===whoId())?'':opt(whoId(),nameOf(whoId()),o.soldBy||whoId())}</select></div>
    <label class="check" style="align-self:flex-start"><input type="checkbox" name="urgent" ${o.urgent?'checked':''}>Срочно</label>
-   ${arg?.id?'':`<div class="field"><label for="of-note">Примечание</label><textarea class="inp" id="of-note" name="note">${esc(o.note||'')}</textarea></div>`}
+   ${arg?.id?'':`<div class="field"><label for="of-note">Примечание</label><textarea class="inp" id="of-note" name="note" autocomplete="off">${esc(o.note||'')}</textarea></div>`}
    <div class="muted small" id="of-cour"></div>
    <button class="btn primary" type="submit">${arg?.id?'Сохранить':'Добавить заказ'}</button>
   </form>`;
@@ -2234,7 +2256,7 @@ function recalcOrderForm(f,src){
 }
 
 SHEET.pre=id=>{const p=id?S.pre.find(x=>x.id===id):{status:'wait',payPlan:'kaspi_inst',kitId:'begemot',color:'чёрный',managerId:member()?.id||''};if(id&&!p)return null;
-  const mgrs=S.team.filter(m=>['manager','admin'].includes(m.role));
+  const mgrs=staff(['manager','admin'],p.managerId);
   return `${head(id?esc(p.name||'Предзаказ'):'Новый предзаказ',id?'добавлен '+fmtDT(p.createdAt):'кто ждёт рассрочку 0-0-24')}
   <form class="form" data-form="pre" data-id="${esc(id||'')}">
    <div class="grid2"><div class="field"><label for="pf-n">Имя</label><input class="inp" id="pf-n" name="name" value="${esc(p.name||'')}" ${id?'':'autofocus'}></div>
@@ -2253,7 +2275,7 @@ SHEET.pre=id=>{const p=id?S.pre.find(x=>x.id===id):{status:'wait',payPlan:'kaspi
   </form>`};
 SHEET.lead=id=>{
   const l=id?S.leads.find(x=>x.id===id):{stage:'new',quality:'warm',source:SOURCES[0],managerId:member()?.id||''};if(id&&!l)return null;
-  const mgrs=S.team.filter(m=>['manager','admin'].includes(m.role));
+  const mgrs=staff(['manager','admin'],l.managerId);
   return `${head(id?esc(l.name||'Клиент'):'Новый клиент',id?`создан ${fmtDT(l.createdAt)} · обновлён ${ago(l.updatedAt)} назад`:'')}
   ${id&&l.phone?`<div class="btns"><span class="btn sm num copy">${esc(l.phone)}</span><a class="btn sm" href="https://wa.me/${esc(String(l.phone).replace(/\D/g,''))}" target="_blank" rel="noopener">WhatsApp</a>${l.stage!=='won'?`<button class="btn sm primary" data-act="leadToOrder" data-id="${esc(id)}">Оформить заказ</button>`:''}</div>`:''}
   <form class="form" data-form="lead" data-id="${esc(id||'')}">
@@ -2419,7 +2441,7 @@ SHEET.exp=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),cat:'З
    <div class="grid2"><div class="field"><label for="ef-d">Дата</label><input class="inp" type="date" id="ef-d" name="date" value="${esc(e.date)}"></div>
    <div class="field"><label for="ef-c">Категория</label><select class="inp" id="ef-c" name="cat">${EXP_CATS.map(c=>opt(c,c,e.cat)).join('')}</select></div></div>
    <div class="grid2"><div class="field"><label for="ef-a">Сумма, ₸</label><input class="inp num" id="ef-a" name="amount" inputmode="numeric" required value="${esc(e.amount??'')}" ${id?'':'autofocus'}></div>
-   <div class="field"><label for="ef-m">Сотрудник</label><select class="inp" id="ef-m" name="memberId"><option value="">—</option>${S.team.map(m=>opt(m.id,m.name,e.memberId)).join('')}</select></div></div>
+   <div class="field"><label for="ef-m">Сотрудник</label><select class="inp" id="ef-m" name="memberId"><option value="">—</option>${S.team.filter(m=>m.active!==false||m.id===e.memberId).map(m=>opt(m.id,m.name,e.memberId)).join('')}</select></div></div>
    <div class="field"><label for="ef-n">Комментарий</label><input class="inp" id="ef-n" name="note" value="${esc(e.note||'')}"></div>
    <div class="btns"><button class="btn primary" type="submit" style="flex:1">Сохранить</button>${id?`<button class="btn danger" type="button" data-act="delExp" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`};
 
@@ -2447,7 +2469,7 @@ SHEET.member=id=>{const m=id?S.team.find(x=>x.id===id):{role:'manager',active:tr
    ${m.userId?`<button class="btn sm danger" type="button" data-act="unlink" data-id="${esc(id)}" style="align-self:flex-start">Отвязать аккаунт</button>`:''}
    <button class="btn primary" type="submit">Сохранить</button></form>`};
 
-SHEET.approve=id=>{const r=S.requests.find(x=>x.id===id);if(!r)return null;const free=S.team.filter(m=>!m.userId&&m.role!=='admin');
+SHEET.approve=id=>{const r=S.requests.find(x=>x.id===id);if(!r)return null;const free=S.team.filter(m=>!m.userId&&m.role!=='admin'&&m.active!==false);
   return `${head('Принять в команду',esc(r.memberId?nameOf(r.memberId):r.name||''))}<form class="form" data-form="approve" data-id="${esc(id)}">
    <div class="field"><label for="ap-m">Связать с сотрудником</label><select class="inp" id="ap-m" name="memberId"><option value="">+ создать нового: ${esc(r.name||'')}</option>${free.map(m=>opt(m.id,m.name+' — '+ROLES[m.role],r.memberId)).join('')}</select></div>
    <div class="field"><label for="ap-r">Роль</label><select class="inp" id="ap-r" name="role">${['manager','builder','courier'].map(v=>opt(v,ROLES[v],r.role)).join('')}</select></div>
@@ -3000,13 +3022,21 @@ FORM.order=async(fd,f)=>{
     sysChat(`Новый заказ №${data.num}: ${data.product||kitOf(data.kitId)?.name||''}${data.urgent?' · СРОЧНО':''}`);
     toast('Заказ добавлен в очередь сборки');S.lastCreated={...full,id:ref.id};openSheet('created',ref.id);relayOrder({...full,id:ref.id})}
 };
+/* Поля формы чистим СРАЗУ, до записи в базу. Иначе живая перерисовка (preserve) успевает вернуть старый текст
+   в новую форму, а очистка после записи попадает уже в отвалившийся элемент — и текст «переезжает» в следующую запись. */
+function takeKeep(f){const v=[];f.querySelectorAll('[data-keep]').forEach(el=>{if(el.id)v.push([el.id,el.value]);el.value=''});return v}
+function putBack(v){for(const [id,x] of v){const el=document.getElementById(id);if(el&&!el.value)el.value=x}}
 FORM.noteAdd=async(fd,f)=>{const now=Date.now();const phone=(fd.get('phone')||'').trim();if(!phone)return toast('Впишите номер');
   const data={phone,name:(fd.get('name')||'').trim(),text:(fd.get('text')||'').trim(),tag:fd.get('tag')||'',remindAt:fromLocalInput(fd.get('remindAt')),status:'open',createdBy:whoId(),createdAt:now,updatedAt:now};
-  if(await put(col('notes').doc(),data)){f.reset();f.querySelectorAll('[data-keep]').forEach(el=>el.value='');toast(data.remindAt?'Напомню '+fmtDT(data.remindAt):'Заметка добавлена')}};
+  const kept=takeKeep(f);
+  if(await put(col('notes').doc(),data)){toast(data.remindAt?'Напомню '+fmtDT(data.remindAt):'Заметка добавлена')}else putBack(kept)};
 FORM.noteEdit=async(fd,f)=>{const data={phone:(fd.get('phone')||'').trim(),name:(fd.get('name')||'').trim(),text:(fd.get('text')||'').trim(),tag:fd.get('tag')||'',remindAt:fromLocalInput(fd.get('remindAt')),updatedAt:Date.now()};
   if(await upd(doc('notes/'+f.dataset.id),data)){closeSheet();toast('Сохранено')}};
-FORM.note=async(fd,f)=>{const t=(fd.get('t')||'').trim();if(!t)return;const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;
-  const el=f.querySelector('input');if(await upd(doc('orders/'+o.id),{notes:[...(o.notes||[]),{at:Date.now(),by:whoId(),t}]}))el.value=''};
+FORM.note=async(fd,f)=>{const t=(fd.get('t')||'').trim();if(!t)return;const oid=f.dataset.id;const o=S.orders.find(x=>x.id===oid);if(!o)return;
+  const kept=takeKeep(f);
+  if((o.notes||[]).some(n=>n&&n.t===t&&n.by===whoId()&&Date.now()-(n.at||0)<15000))return; /* двойное нажатие — второй раз не добавляем */
+  const notes=[...(o.notes||[]),{at:Date.now(),by:whoId(),t}];
+  if(await upd(doc('orders/'+oid),{notes}))relayOrderEdit({...o,notes,id:oid},'добавлено примечание');else putBack(kept)};
 FORM.margin=async(fd,f)=>{const v=num(fd.get('margin'));if(v==null)return;if(await put(doc('margins/'+f.dataset.id),{margin:v,at:Date.now()}))toast('Маржа сохранена')};
 FORM.pre=async(fd,f)=>{const id=f.dataset.id;const now=Date.now();
   const data={pre:true,name:(fd.get('name')||'').trim(),phone:(fd.get('phone')||'').trim(),kitId:fd.get('kitId')||'',color:fd.get('color')||'',product:(fd.get('product')||'').trim(),city:(fd.get('city')||'').trim(),
@@ -3033,10 +3063,10 @@ FORM.incident=async fd=>{const now=Date.now();const me=whoId();
     if(data.orderId){const o=S.orders.find(x=>x.id===data.orderId);if(o)await upd(doc('orders/'+o.id),{incident:ref.id})}
     sysChat(`⚠ Инцидент: ${data.title}`);relayIncident({...data,id:ref.id},text);
     closeSheet();ACT.openInc({id:ref.id});toast('Сборщики добавлены в инцидент')}};
-FORM.incMsg=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;const id=f.dataset.id;const now=Date.now();
-  try{await col('incidents/'+id+'/msgs').add({at:now,by:whoId(),text});f.querySelector('input').value='';
+FORM.incMsg=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;const id=f.dataset.id;const now=Date.now();const kept=takeKeep(f);
+  try{await col('incidents/'+id+'/msgs').add({at:now,by:whoId(),text});
    const i=S.incidents.find(x=>x.id===id);const patch={lastAt:now};if(i&&!(i.participants||[]).includes(whoId()))patch.participants=[...(i.participants||[]),whoId()];
-   if(i&&i.status==='open'&&whoId()!==i.createdBy)patch.status='work';await upd(doc('incidents/'+id),patch)}catch(e){toast(errText(e))}};
+   if(i&&i.status==='open'&&whoId()!==i.createdBy)patch.status='work';await upd(doc('incidents/'+id),patch)}catch(e){putBack(kept);toast(errText(e))}};
 FORM.goal=async(fd,f)=>{const v=num(fd.get('amount'));if(!v)return toast('Впишите сумму');if(await put(doc('goals/'+f.dataset.id),{amount:v,dream:(fd.get('dream')||'').trim(),at:Date.now()})){S.f.goalEdit=null;toast('Цель поставлена 🎯')}};
 FORM.invoice=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const amount=num(fd.get('amount'));const phone=(fd.get('phone')||'').trim();if(!amount||!phone)return;
   if(await upd(doc('orders/'+o.id),{invoice:{amount,phone,status:'sent',at:Date.now(),by:whoId()},history:hist(o,`Выставлен счёт Kaspi ${money(amount)}`)})){closeSheet();toast('Записал: счёт отправлен')}};
@@ -3045,11 +3075,12 @@ FORM.planDays=async fd=>{const days={...S.plan};for(const [k,v] of fd.entries())
   if(await put(doc('config/plan'),{days}))toast('План сохранён')};
 FORM.customReq=async(fd,f)=>{const specs=(fd.get('specs')||'').trim();if(!specs)return toast('Вставьте характеристики');
   const data={kind:'custom',at:Date.now(),by:whoId(),specs,client:(fd.get('client')||'').trim(),phone:(fd.get('phone')||'').trim(),budget:num(fd.get('budget')),status:'new'};
-  if(await put(col('mchat').doc(),data)){f.querySelectorAll('[data-keep]').forEach(el=>el.value='');toast('Отправлено админам — ответ придёт в «Чат менеджеров»')}};
-FORM.mchat=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;try{await col('mchat').add({at:Date.now(),by:whoId(),text});f.querySelector('input').value='';S._chatStick=true}catch(e){toast(errText(e))}};
+  const kept=takeKeep(f);
+  if(await put(col('mchat').doc(),data)){toast('Отправлено админам — ответ придёт в «Чат менеджеров»')}else putBack(kept)};
+FORM.mchat=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;const kept=takeKeep(f);try{await col('mchat').add({at:Date.now(),by:whoId(),text});S._chatStick=true}catch(e){putBack(kept);toast(errText(e))}};
 FORM.priceCustom=async(fd,f)=>{const price=num(fd.get('price'));if(!price)return;const id=f.dataset.id;
   if(await upd(doc('mchat/'+id),{price,priceNote:(fd.get('note')||'').trim(),status:'priced',pricedBy:whoId(),pricedAt:Date.now(),seen:false})){closeSheet();toast('Цена отправлена менеджеру')}};
-FORM.chat=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;try{await col('chat').add({at:Date.now(),by:whoId(),text});f.querySelector('input').value='';S._chatStick=true}catch(e){toast(errText(e))}};
+FORM.chat=async(fd,f)=>{const text=(fd.get('text')||'').trim();if(!text)return;const kept=takeKeep(f);try{await col('chat').add({at:Date.now(),by:whoId(),text});S._chatStick=true}catch(e){putBack(kept);toast(errText(e))}};
 FORM.ship=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;
   if(await upd(doc('orders/'+o.id),{stage:'shipped',stageAt:Date.now(),ship:fd.get('ship'),track:(fd.get('track')||'').trim(),history:hist(o,'Отправлен: '+SHIP[fd.get('ship')])})){closeSheet();toast('Отмечен как отправленный')}};
 FORM.almaddr=async(fd,f)=>{const o=almFind(f.dataset.id);if(!o)return;
