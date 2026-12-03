@@ -3198,7 +3198,7 @@ function botReply(text){
     const why2=cat?'В каталоге такой комплектации нет — собираю из деталей по опту.':'Собираю из деталей по опту.';
     const rows=B.lines.map(l=>`${esc(botLine(l.label,l.name))}${adm?' <span class="muted">'+botRub(l.price)+'</span>':''}`).join('<br>');
     const warn=B.miss.length?`<div style="margin-top:6px;color:var(--bad,#d83a3a)">⚠️ ${B.miss.map(esc).join('<br>⚠️ ')}</div>`:'';
-    const specsTxt=B.lines.map(l=>l.label+': '+l.show).join('\n');
+    const specsTxt=B.lines.map(l=>botLine(l.label,l.show)).join('\n');
     const first=B.lines.filter(l=>l.label==='Процессор'||l.label==='Видеокарта').map(l=>l.show||l.name).join(' + ');
     if(B.miss.some(m=>/^(процессор —|видеокарта —|процессор (intel|ryzen))/.test(m)))return{html:`${head}<div>${esc(why2)}</div>${warn}`};
     return{html:`${head}<div>🛠 <b>Своя сборка</b> · опт${adm?' + маржа '+botRub(mgn):''}</div><div class="small" style="margin-top:4px">${rows}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(B.cost)} · маржа ${botRub(mgn)}</div>`:''}
