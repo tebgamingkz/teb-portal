@@ -3027,7 +3027,7 @@ function wizSteps(a){const st=['city'];if(!a.city)return st;if(a.city==='other')
  if(h.dtype==='zammler')st.push('kaspi');
  if(h.delivery==='pickup')st.push('when');else{st.push('addr');if(TIME_CITIES.includes(city))st.push('when')}
  if(!h.cod){st.push('pay');if(a.pay==='partial'){st.push('method');st.push('prepaid')}else if(a.pay==='full')st.push('method');else if(a.pay==='kaspi'&&h.dtype!=='zammler')st.push('kaspi')}
- st.push('who','note');return st}
+ st.push('who','note','specs');return st}
 function wizStart(pre){S.wiz={pre:pre||{},a:{client:(pre&&pre.client)||'',phone:(pre&&pre.phone)||'',city:null,how:null},i:0};openSheet('wiz',null)}
 function wizFinish(){const {pre,a}=S.wiz;const h=wizHow(a);const ml={terminal:'терминал',cash:'наличные'}[a.method]||'';
  const fmtD=d=>d?d.slice(8,10)+'.'+d.slice(5,7):'';
@@ -3057,7 +3057,10 @@ SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.mi
  else if(k==='prepaid')body=inp('Сколько внёс, ₸?',`<input class="inp num" name="prepaid" inputmode="numeric" required autofocus value="${esc(a.prepaid||'')}">`,'Остаток посчитается сам');
  else if(k==='kaspi')body=inp('Код (номер) заказа Kaspi',`<input class="inp num" name="kaspi" inputmode="numeric" required autofocus value="${esc(a.kaspi||'')}">`);
  else if(k==='who')body=inp('Кто клиент?',`<input class="inp" name="client" placeholder="Имя" value="${esc(a.client||'')}"><input class="inp num" name="phone" inputmode="tel" required placeholder="+7 7__ ___ ____" value="${esc(a.phone||'')}">`);
- else body=inp('Есть ли примечания?',`<textarea class="inp" id="wiz-note" name="note" rows="3" placeholder="Если нет — оставьте пустым">${esc(a.note||'')}</textarea><div class="checks">${['Нужны коробки','Снять видео сборки','Позвонить за час','Не звонить, писать в WhatsApp','Подъезд / домофон'].map(x=>`<button type="button" class="chip" data-act="wizChip" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`,'После этого откроется заказ: проверьте и нажмите «Добавить»','Готово — проверить заказ');
+ else if(k==='specs'){const pre=S.wiz.pre||{};const kit=kitOf(pre.kitId);const ups=(pre.upgrades||[]).map(upOf).filter(Boolean);const q=+pre.qty||1;
+  const spec=kit&&!kit.custom?specsHtml(kit,ups):`<div class="panel" style="white-space:pre-wrap">${esc(pre.product||pre.note||'Характеристики не указаны — проверьте в заказе')}</div>`;
+  body=`<form data-form="wiz" class="wizbox"><div class="wizq">Проверьте характеристики</div><div class="muted">Это именно то, что заказал клиент?</div><div class="panel"><b>${esc(kit?kit.name:(pre.product||'Свой комплект'))}${q>1?' × '+q+' шт':''}</b>${pre.amount?`<div class="muted">Сумма: ${money(pre.amount)}</div>`:''}</div>${spec}<div style="flex:1"></div><div class="btns">${back}<button class="btn primary" type="submit" style="flex:2;min-height:54px;font-size:17px">Всё верно ✓</button></div></form>`}
+ else body=inp('Есть ли примечания?',`<textarea class="inp" id="wiz-note" name="note" rows="3" placeholder="Если нет — оставьте пустым">${esc(a.note||'')}</textarea><div class="checks">${['Нужны коробки','Снять видео сборки','Позвонить за час','Не звонить, писать в WhatsApp','Подъезд / домофон'].map(x=>`<button type="button" class="chip" data-act="wizChip" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`,'');
  return `${head(T)}${bar}${body}`};
 ACT.wizPick=d=>{const a=S.wiz.a,k=wizSteps(a)[S.wiz.i];if(k==='city'){a.city=d.v;a.how=null}else if(k==='how')a.how=d.v;else if(k==='pay')a.pay=d.v;else if(k==='method')a.method=d.v;wizAdvance()};
 ACT.wizBack=()=>{if(S.wiz&&S.wiz.i>0){S.wiz.i--;openSheet('wiz',null)}};
