@@ -3204,7 +3204,7 @@ function botPriceLine(cash){const p=botCash(cash);return `Наличными: ${
 function botReply(text){
   let t=String(text||'').trim();const adm=S.isAdmin&&!S.viewAs;
   const mm=t.match(/марж[аыуе]\w*\s*(\d[\d\s]*)\s*(к|тыс\w*|k)?/i);
-  if(mm){let v=+mm[1].replace(/\s/g,'');if(mm[2]||v<1000)v*=1000;BOT.margin=v;t=t.replace(mm[0],' ').trim();if(!t||t.length<3)return{html:`Маржа для своих сборок: <b>${botRub(v)}</b> (до конца этого чата).`}}
+  if(mm&&!adm){t=t.replace(mm[0],' ').trim()}else if(mm){let v=+mm[1].replace(/\s/g,'');if(mm[2]||v<1000)v*=1000;BOT.margin=v;t=t.replace(mm[0],' ').trim();if(!t||t.length<3)return{html:`Маржа для своих сборок: <b>${botRub(v)}</b> (до конца этого чата).`}}
   const forceCustom=/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t);t=t.replace(/^\s*(своя|свою|кастом|с нуля)(?![а-я])[:\s-]*/i,'');
   const req=botExtract(t);const und=botUnderstood(req);
   if(!und.length)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
@@ -3229,20 +3229,20 @@ function botReply(text){
     const specsTxt=B.lines.map(l=>botLine(l.label,l.show)).join('\n');
     const first=B.lines.filter(l=>l.label==='Процессор'||l.label==='Видеокарта').map(l=>l.show||l.name).join(' + ');
     if(B.miss.some(m=>/^(процессор —|видеокарта —|процессор (intel|ryzen))/.test(m)))return{html:`${head}<div>${esc(why2)}</div>${warn}`};
-    return{html:`${head}<div>🛠 <b>Своя сборка</b> · опт${adm?' + маржа '+botRub(mgn):''}</div><div class="small" style="margin-top:4px">${rows}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(B.cost)} · маржа ${botRub(mgn)}</div>`:''}
+    return{html:`${head}<div>🛠 <b>Своя сборка</b>${adm?' · опт + маржа '+botRub(mgn):''}</div><div class="small" style="margin-top:4px">${rows}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(B.cost)} · маржа ${botRub(mgn)}</div>`:''}
       <div style="margin-top:6px">Наличными: <b>${botRub(B.cash)}</b><br>Kaspi: <b>${botRub(up1k(B.cash/.85))}</b> <span class="muted small">от ${botRub(ceil(up1k(B.cash/.85)/24))}/мес на 24</span></div>${warn}`,
       cash:B.cash,specs:specsTxt,custom:true,title:first}}
   const items=botItems();const margin=mgn;
-  const why=cat?`В каталоге нет такой комплектации — ${cat.keys.length?'считаю по оптовому прайсу':''}.`:'Считаю по оптовому прайсу.';
-  if(!items.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">⚠️ Оптовый прайс ещё не загружен.${S.isAdmin?' Нажмите «Прайс» вверху и вставьте список «название — цена».':' Админу нужно загрузить его кнопкой «Прайс».'}</div>`};
+  const why=cat?`В каталоге нет такой комплектации — ${cat.keys.length&&adm?'считаю по оптовому прайсу':'собираю по деталям'}.`:'Собираю по деталям.';
+  if(!items.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">⚠️ Прайс деталей не загружен — скажите Адилю.</div>`};
   const segs=t.split(/[\n;,+]|\s+и\s+/).map(x=>x.trim()).filter(x=>x.length>1);const got=[],bad=[];
   for(const s of segs){const it=botMatchPart(s,items);if(it){if(!got.find(g=>g.it===it))got.push({it,s})}else bad.push(s)}
   const base=+(S.botparts&&S.botparts.base)||0;const cost=got.reduce((a,g)=>a+g.it.p,0)+base;
-  if(!got.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">Ни одной позиции не нашёл в оптовом прайсе: ${esc(bad.join('; '))}.</div>`};
+  if(!got.length)return{html:`${head}<div>${esc(why)}</div><div style="margin-top:6px">Ни одной позиции не нашёл в прайсе: ${esc(bad.join('; '))}.</div>`};
   const cash=up1k(cost+margin);const specsTxt=got.map(g=>g.it.n).join('\n');
   const warn=bad.length?`<div style="margin-top:6px;color:var(--bad,#d83a3a)">⚠️ Нет в прайсе: ${esc(bad.join('; '))} — цена без них.</div>`:'';
-  const nobase=!base?'<div class="muted small" style="margin-top:4px">Плата, БП, корпус и кулер в расчёт не вошли — если не указаны, добавьте их строками или админ задаст «стандартный набор» в «Прайс».</div>':'';
-  return{html:`${head}<div>🛠 <b>Своя сборка</b> · опт + маржа ${botRub(margin)}</div><div class="small" style="margin-top:4px">${got.map(g=>esc(g.it.n)+(adm?' <span class="muted">'+botRub(g.it.p)+'</span>':'')).join('<br>')}${base?`<br>Плата+БП+корпус+кулер${adm?' <span class="muted">'+botRub(base)+'</span>':''}`:''}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(cost)}</div>`:''}
+  const nobase=!base?'<div class="muted small" style="margin-top:4px">Плата, БП, корпус и кулер в расчёт не вошли — если не указаны, добавьте их строками.</div>':'';
+  return{html:`${head}<div>🛠 <b>Своя сборка</b>${adm?' · опт + маржа '+botRub(margin):''}</div><div class="small" style="margin-top:4px">${got.map(g=>esc(g.it.n)+(adm?' <span class="muted">'+botRub(g.it.p)+'</span>':'')).join('<br>')}${base?`<br>Плата+БП+корпус+кулер${adm?' <span class="muted">'+botRub(base)+'</span>':''}`:''}</div>${adm?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(cost)}</div>`:''}
     <div style="margin-top:6px">Наличными: <b>${botRub(cash)}</b><br>Kaspi: <b>${botRub(up1k(cash/.85))}</b> <span class="muted small">от ${botRub(ceil(up1k(cash/.85)/24))}/мес на 24</span></div>${warn}${nobase}`,
     cash,specs:specsTxt,custom:true}}
 
@@ -3304,7 +3304,7 @@ function botBuild(t,req,P,margin){
     const m320=need>=300&&STD.mon320;if(m320)add('Монитор',m320.n,m320.p);else{const m=botMin(D.mon,x=>x.h>=need&&(!sm||Math.abs(x.i-parseFloat(sm[1].replace(',','.')))<=1.5));if(m)add('Монитор',m.n,m.p);else miss.push('монитор — нет подходящего в прайсе')}}
   const cash=up1k(cost+margin);
   return{lines,miss,cost,cash}}
-function botGreet(){if(!BOT.msgs.length)BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала ищу в каталоге с доплатами. Если такого нет, собираю по опту: плата, ОЗУ 16, SSD 512, БП, корпус, кулер и Wi-Fi — всё добавлю сам, плюс маржа 80 000 ₸. Хотите именно такую сборку — начните со слова «своя». Маржа: «маржа 100к». Периферия: добавьте «периферия».'})}
+function botGreet(){if(!BOT.msgs.length){const adm=S.isAdmin&&!S.viewAs;BOT.msgs.push({r:'b',html:'Привет! Напишите, что хочет клиент, например:<br><i>Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD</i><br>Сначала ищу в каталоге с доплатами. Если такого нет, собираю по деталям: плата, ОЗУ 16, SSD 512, БП, корпус, кулер и Wi-Fi — всё добавлю сам. Хотите именно такую сборку — начните со слова «своя». Периферия: добавьте «периферия».'+(adm?'<br><span class="muted small">Админу: маржа сборки — «маржа 100к» (по умолчанию 80 000 ₸).</span>':'')})}}
 SHEET.bot=()=>{botGreet();
   return `${head('Бот · считать',S.isAdmin?'':'')}<div style="display:flex;justify-content:flex-end;margin:-6px 0 6px">${S.isAdmin&&!S.viewAs?'<button class="btn sm" data-act="botPrice">Прайс (опт)</button>':''}</div>
   <div class="botmsgs" id="botMsgs">${BOT.msgs.map((m,i)=>m.r==='u'?`<div class="bm u">${esc(m.t)}</div>`:`<div class="bm b">${m.html}${m.cash?`<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="botCopy" data-i="${i}">Скопировать клиенту</button><button class="btn sm primary" data-act="botOrder" data-i="${i}">Оформить</button></div>`:''}</div>`).join('')}</div>
@@ -3372,7 +3372,7 @@ function botAiTool(name,inp,out){inp=inp||{};
     else{const m={cpu:'cpu',mb:'mb',ram:'ram',ssd:'ssd',psu:'psu',case:'case',cooler:'cooler',gpu:'gpu',mon:'mon'}[cat];if(!m)return{error:'категория: cpu, mb, ram, ssd, psu, case, cooler, gpu, mon, std, extra'};
       arr=(D[m]||[]).map(x=>({name:x.n,cost:x.p,socket:x.s,ddr:x.d,gb:x.g,vram:x.v,type:x.t,watt:x.w,hz:x.h,water:x.w===true||undefined}))}
     const qs=botTok(inp.query||'');const f=arr.filter(x=>qs.every(t=>botTok(x.name+' '+(x.socket||'')+' '+(x.ddr?'ddr'+x.ddr:'')).includes(t)||String(x.name).toLowerCase().includes(t)));
-    return{count:f.length,items:f.sort((a,b)=>a.cost-b.cost).slice(0,8)}}
+    const adm=S.isAdmin&&!S.viewAs;return{count:f.length,items:f.sort((a,b)=>a.cost-b.cost).slice(0,8).map(x=>{if(adm)return x;const{cost,...r}=x;return r})}}
   if(name==='build_custom'){const P=S.botparts||{};if(!(P.data&&P.data.cpu))return{error:'оптовый прайс не загружен'};
     const t=String(inp.request_text||'');const req=botExtract(t);const mgn=+inp.margin||(BOT.margin!=null?BOT.margin:(+P.margin||80000));
     const B=botBuild(t,req,P,mgn);const skip=(inp.skip_labels||[]).map(x=>String(x).toLowerCase());
@@ -3381,7 +3381,7 @@ function botAiTool(name,inp,out){inp=inp||{};
     const cost=B.cost-rem+ext.reduce((a,e)=>a+(+e.cost||0),0);const cash=up1k(cost+mgn);
     const q={kind:'custom',cash,kaspi:up1k(cash/.85),specs:lines.map(l=>botLine(l.label,l.show)).join('\n'),lines,cost,margin:mgn,
       title:lines.filter(l=>l.label==='Процессор'||l.label==='Видеокарта').map(l=>l.show||l.name).join(' + ')};const id=botQuote(q);
-    return{quote_id:id,lines:lines.map(l=>({label:l.label,name:l.name,cost:l.price})),missing:B.miss,cost,margin:mgn,cash,kaspi:q.kaspi,per_month_24:ceil(q.kaspi/24)}}
+    const adm=S.isAdmin&&!S.viewAs;return adm?{quote_id:id,lines:lines.map(l=>({label:l.label,name:l.name,cost:l.price})),missing:B.miss,cost,margin:mgn,cash,kaspi:q.kaspi,per_month_24:ceil(q.kaspi/24)}:{quote_id:id,lines:lines.map(l=>({label:l.label,name:l.name})),missing:B.miss,cash,kaspi:q.kaspi,per_month_24:ceil(q.kaspi/24)}}
   if(name==='present_offer'){const q=BOTAI.quotes[inp.quote_id];if(!q)return{error:'нет такого расчёта'};out.push({q,title:inp.title,note:inp.note});return{ok:true}}
   return{error:'неизвестный инструмент '+name}
   }catch(e){return{error:'ошибка: '+(e&&e.message||e)}}}
