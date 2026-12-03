@@ -346,6 +346,11 @@ html[data-bg] body,html[data-bg] #view,html[data-bg] main{background:transparent
 
 /* sheet */
 #sheetWrap{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
+#sheet:has(.wizbox){max-width:none;max-height:none;height:100%;border-radius:0;border:0;justify-content:flex-start}
+.wizbox{display:flex;flex-direction:column;gap:14px;max-width:640px;width:100%;margin:0 auto;flex:1}
+.wizq{font-family:var(--f-display);font-size:26px;line-height:1.2;margin:12px 0 4px}
+.wizopt{min-height:62px;font-size:17px;text-align:left;justify-content:flex-start;white-space:normal}
+.wizbar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}.wizbar>i{display:block;height:100%;background:var(--accent,#7c5cff)}
 #sheetWrap .scrim{position:absolute;inset:0;background:rgba(5,6,9,.6)}
 #sheet{position:relative;width:100%;max-width:760px;max-height:92%;overflow-y:auto;background:var(--surface);border-radius:22px 22px 0 0;border:1px solid var(--line);border-bottom:0;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
@@ -1983,7 +1988,7 @@ SHEET.theme=()=>{let has=false;try{has=!!localStorage.getItem('teb.bg')}catch(e)
   <div class="eyebrow">Фон</div><div class="btns"><button class="btn primary" data-act="setBg">🖼 ${has?'Сменить фото фона':'Поставить своё фото на фон'}</button>${has?'<button class="btn" data-act="clearBg">Убрать фото</button>':''}</div>
   <div class="muted small">Фото хранится только на этом телефоне или компьютере, другие его не увидят.</div>`};
 
-function openSheet(type,arg,live=false){if(type!=='incident'&&S.incUnsub){S.incUnsub();S.incUnsub=null}S.sheet={type,arg,live};paintSheet(true)}
+function openSheet(type,arg,live=false){if(type==='orderForm'&&!(arg&&(arg.id||arg.wiz)))return wizStart(arg&&arg.prefill);if(type!=='incident'&&S.incUnsub){S.incUnsub();S.incUnsub=null}S.sheet={type,arg,live};paintSheet(true)}
 function closeSheet(){if(S.incUnsub){S.incUnsub();S.incUnsub=null}S.sheet=null;$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
 function paintSheet(first){
   if(!S.sheet)return;const el=$('#sheet');
@@ -2991,6 +2996,52 @@ async function sysChat(text){try{await col('chat').add({at:Date.now(),sys:true,t
 
 /* ---------- forms ---------- */
 const FORM={};
+/* ---------- пошаговое оформление заказа: один вопрос на экран ---------- */
+const WIZ_HOW=[
+ {id:'alm_cod',t:'Алматы — доставим сами и подключим',city:'Алматы',delivery:'install',dtype:'alm_cod'},
+ {id:'alm_drop',t:'Алматы — просто доставить',city:'Алматы',delivery:'drop',dtype:'alm_drop'},
+ {id:'alm_pick',t:'Алматы — самовывоз из офиса',city:'Алматы',delivery:'pickup',dtype:''},
+ {id:'zammler',t:'Заммлер — через Kaspi (межгород)',delivery:'drop',dtype:'zammler',askCity:1},
+ {id:'indrive',t:'InDrive — межгород',delivery:'drop',dtype:'indrive',askCity:1},
+ {id:'ast',t:'Астана — доставка',city:'Астана',delivery:'drop',dtype:'ast_cod'},
+ {id:'krg',t:'Караганда — доставка',city:'Караганда',delivery:'drop',dtype:'krg_cod'},
+ {id:'other',t:'Другой город',delivery:'drop',dtype:'',askCity:1}];
+const wizHow=a=>WIZ_HOW.find(x=>x.id===a.how)||{};
+function wizSteps(a){const h=wizHow(a);const st=['how'];if(!a.how)return st;
+ if(h.askCity)st.push('city');
+ const city=h.city||a.city||'';const ship=h.delivery!=='pickup';
+ if(ship&&TIME_CITIES.includes(city))st.push('when');
+ if(ship)st.push('addr');
+ st.push('pay');if(a.paid==='partial')st.push('prepaid');
+ if(h.dtype==='zammler'||['kaspi','kaspi_inst','halyk'].includes((S.wiz.pre||{}).payType))st.push('kaspi');
+ st.push('who');return st}
+function wizStart(pre){S.wiz={pre:pre||{},a:{client:(pre&&pre.client)||'',phone:(pre&&pre.phone)||'',how:null},i:0};openSheet('wiz',null)}
+function wizFinish(){const {pre,a}=S.wiz;const h=wizHow(a);
+ const f={...pre,client:a.client||'',phone:a.phone||'',city:h.city||a.city||pre.city||'',delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.address||''),deliveryDate:a.date||'',deliverySlot:a.slot||'',paid:a.paid||'paid',prepaid:a.paid==='partial'?(+a.prepaid||0):0,kaspiNum:a.kaspi||''};
+ const n=S.wiz.pre&&S.wiz.pre.note;if(n)f.note=n;
+ S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1})}
+const wizAdvance=()=>{const st=wizSteps(S.wiz.a);if(S.wiz.i>=st.length-1)return wizFinish();S.wiz.i++;openSheet('wiz',null)};
+SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.min(S.wiz.i,st.length-1)];const n=st.length;
+ const bar=`<div class="wizbar"><i style="width:${Math.round((S.wiz.i+1)/(n+1)*100)}%"></i></div>`;
+ const back=S.wiz.i>0?`<button class="btn" type="button" data-act="wizBack">← Назад</button>`:'';
+ const inp=(q,body,hint)=>`<form data-form="wiz" class="wizbox"><div class="wizq">${q}</div>${hint?`<div class="muted">${hint}</div>`:''}${body}<div style="flex:1"></div><div class="btns">${back}<button class="btn primary" type="submit" style="flex:2;min-height:54px;font-size:17px">Далее</button></div></form>`;
+ const choice=(q,opts,cur)=>`<div class="wizbox"><div class="wizq">${q}</div>${opts.map(([v,t])=>`<button class="btn wizopt ${cur===v?'primary':''}" data-act="wizPick" data-v="${esc(v)}">${esc(t)}</button>`).join('')}<div style="flex:1"></div><div class="btns">${back}</div></div>`;
+ const T=`Новый заказ · ${Math.min(S.wiz.i+1,n)} из ${n}`;
+ let body='';
+ if(k==='how')body=choice('Как доставим клиенту?',WIZ_HOW.map(x=>[x.id,x.t]),a.how);
+ else if(k==='city')body=inp('В какой город?',`<input class="inp" name="city" list="cityList" required autofocus value="${esc(a.city||'')}" placeholder="Город"><datalist id="cityList">${['Астана','Шымкент','Караганда','Актобе','Атырау','Актау','Павлодар','Усть-Каменогорск','Тараз','Кызылорда','Семей','Костанай','Уральск','Петропавловск','Кокшетау','Талдыкорган','Туркестан'].map(c=>`<option value="${c}">`).join('')}</datalist>`);
+ else if(k==='when')body=inp('Когда доставить?',`<input class="inp" type="date" name="date" required min="${todayKey()}" value="${esc(a.date||'')}"><div class="checks"><button type="button" class="chip" data-act="wizDate" data-d="0">Сегодня</button><button type="button" class="chip" data-act="wizDate" data-d="1">Завтра</button><button type="button" class="chip" data-act="wizDate" data-d="2">Послезавтра</button></div><div class="field"><label>Время (напишите сами)</label><input class="inp" name="slot" list="slotList" autocomplete="off" value="${esc(a.slot||'')}" placeholder="например 20:00–21:00"><datalist id="slotList">${SLOTS.map(x=>`<option value="${x}">`).join('')}</datalist></div>`,'Дата и время попадут курьерам в чат доставки в этот день');
+ else if(k==='addr')body=inp('Адрес доставки',`<textarea class="inp" name="address" rows="3" required autofocus placeholder="улица, дом, кв., подъезд / Kaspi магазин">${esc(a.address||'')}</textarea>`);
+ else if(k==='pay')body=choice('Клиент уже оплатил?',[['paid','Да, оплачено полностью'],['partial','Внёс часть (предоплата)'],['cod','Нет, оплатит при получении']],a.paid);
+ else if(k==='prepaid')body=inp('Сколько уже оплачено, ₸?',`<input class="inp num" name="prepaid" inputmode="numeric" required autofocus value="${esc(a.prepaid||'')}">`);
+ else if(k==='kaspi')body=inp('Номер заказа Kaspi',`<input class="inp num" name="kaspi" inputmode="numeric" ${wizHow(a).dtype==='zammler'?'required':''} autofocus value="${esc(a.kaspi||'')}">`,wizHow(a).dtype==='zammler'?'Для Заммлера номер обязателен':'Если оформляли через Kaspi');
+ else body=inp('Кто клиент?',`<input class="inp" name="client" placeholder="Имя" value="${esc(a.client||'')}"><input class="inp num" name="phone" inputmode="tel" required placeholder="+7 7__ ___ ____" value="${esc(a.phone||'')}">`,'После этого откроется заказ — проверьте всё и нажмите «Добавить»');
+ return `${head(T)}${bar}${body}`};
+ACT.wizPick=d=>{const k=wizSteps(S.wiz.a)[S.wiz.i];if(k==='how'){S.wiz.a.how=d.v}else if(k==='pay'){S.wiz.a.paid=d.v}wizAdvance()};
+ACT.wizBack=()=>{if(S.wiz&&S.wiz.i>0){S.wiz.i--;openSheet('wiz',null)}};
+ACT.wizDate=d=>{const i=document.querySelector('#sheet input[name="date"]');if(i)i.value=addDays(todayKey(),+d.d)};
+FORM.wiz=fd=>{const a=S.wiz.a;for(const [k,v] of fd.entries())a[k]=String(v).trim();wizAdvance()};
+
 const num=v=>{const n=String(v??'').replace(/[^\d.,-]/g,'').replace(',','.');return n===''?null:+n};
 FORM.request=async fd=>{if(!S.uid)return toast('Войдите в аккаунт Claude');
   const memberId=fd.get('memberId')||'';const mm=S.team.find(m=>m.id===memberId);const name=(fd.get('name')||'').trim();
