@@ -762,6 +762,9 @@ async function boot(){
   const timer=setTimeout(()=>{if(!S.ready){S.ready=true;S.slow=true;paint()}},10000);
   /* one-time data updates shipped with the site, applied once by the first admin who opens it */
 const DATA_PATCHES=[
+ {id:'aruzhan-fired-2026-12-03',label:'Аружан уволена: убрана из команды, доступ закрыт',run:async()=>{const m=S.team.find(x=>/аружан/i.test(x.name||''));if(!m)return true;
+   if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
+   if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}return true}},
  {id:'builder-zero-2026-11-25',label:'сборщик «0» для заказов без сборщика',writes:[['team/zero',{active:true,city:'',lead:false,name:'0',role:'builder',userId:null,placeholder:true}]]},
  {id:'m40k-30k-2026-11-23',label:'маржа 30 тыс у заказа на 40 тыс',run:async()=>{const m=S.orders.filter(o=>o.stage!=='cancelled'&&+o.amount>=35000&&+o.amount<=45000&&saleDay(o)>='2026-11-22');
    if(m.length!==1)return false;return await put(doc('margins/'+m[0].id),{margin:30000,at:Date.now()})}},
