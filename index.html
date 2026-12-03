@@ -3421,7 +3421,7 @@ FORM.bot=async fd=>{const t=String(fd.get('text')||'').trim();if(!t)return;
       const label={price_kit:'считаю комплект…',search_parts:'ищу детали…',build_custom:'собираю по деталям…',present_offer:'оформляю…'};
       const R=await botAI(t,n=>{tmp.html='<span class="muted">Думаю: '+(label[n]||'…')+'</span>';openSheet('bot',null);done()});
       BOT.msgs.splice(BOT.msgs.indexOf(tmp),1);
-      for(const m of R.msgs)BOT.msgs.push({r:'b',html:esc(m.text).replace(/\n/g,'<br>')});
+      for(const m of R.msgs)BOT.msgs.push({r:'b',html:esc(m.text).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')});
       for(const o of R.offers)BOT.msgs.push(botOfferMsg(o.q,o.title));
       if(!R.msgs.length&&!R.offers.length)BOT.msgs.push({r:'b',html:'Не получилось ответить, попробуйте переформулировать.'});
       used=true}
