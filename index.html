@@ -3029,7 +3029,7 @@ function wizSteps(a){const st=['city'];if(!a.city)return st;if(a.city==='other')
  if(!h.cod){st.push('pay');if(a.pay==='partial'){st.push('method');st.push('prepaid')}else if(a.pay==='full')st.push('method');else if(a.pay==='kaspi'&&h.dtype!=='zammler')st.push('kaspi')}
  st.push('who','note','specs');return st}
 function wizStart(pre){S.wiz={pre:pre||{},a:{client:(pre&&pre.client)||'',phone:(pre&&pre.phone)||'',city:null,how:null},i:0};openSheet('wiz',null)}
-function wizFinish(){const {pre,a}=S.wiz;const h=wizHow(a);const ml={terminal:'терминал',cash:'наличные'}[a.method]||'';
+function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={terminal:'терминал',cash:'наличные'}[a.method]||'';
  const fmtD=d=>d?d.slice(8,10)+'.'+d.slice(5,7):'';
  const nl=[];if(pre.note)nl.push(pre.note);
  if(h.delivery==='pickup')nl.push('Самовывоз: '+[fmtD(a.date),a.slot].filter(Boolean).join(' '));
@@ -3039,7 +3039,7 @@ function wizFinish(){const {pre,a}=S.wiz;const h=wizHow(a);const ml={terminal:'�
  if(a.note)nl.push(a.note);
  const f={...pre,client:a.client||'',phone:a.phone||'',city:wizCity(a),delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.addr||''),
   deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',note:nl.join('\n')};
- S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1})}
+ S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1});if(auto)setTimeout(()=>{const fm=document.querySelector('#sheet form[data-form="order"]');if(fm&&fm.checkValidity())fm.requestSubmit()},60)}
 const wizAdvance=()=>{const st=wizSteps(S.wiz.a);if(S.wiz.i>=st.length-1)return wizFinish();S.wiz.i++;openSheet('wiz',null)};
 SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.min(S.wiz.i,st.length-1)];const n=st.length;
  const bar=`<div class="wizbar"><i style="width:${Math.round((S.wiz.i+1)/(n+1)*100)}%"></i></div>`;
@@ -3059,14 +3059,18 @@ SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.mi
  else if(k==='who')body=inp('Кто клиент?',`<input class="inp" name="client" placeholder="Имя" value="${esc(a.client||'')}"><input class="inp num" name="phone" inputmode="tel" required placeholder="+7 7__ ___ ____" value="${esc(a.phone||'')}">`);
  else if(k==='specs'){const pre=S.wiz.pre||{};const kit=kitOf(pre.kitId);const ups=(pre.upgrades||[]).map(upOf).filter(Boolean);const q=+pre.qty||1;
   const spec=kit&&!kit.custom?specsHtml(kit,ups):`<div class="panel" style="white-space:pre-wrap">${esc(pre.product||pre.note||'Характеристики не указаны — проверьте в заказе')}</div>`;
-  body=`<form data-form="wiz" class="wizbox"><div class="wizq">Проверьте характеристики</div><div class="muted">Это именно то, что заказал клиент?</div><div class="panel"><b>${esc(kit?kit.name:(pre.product||'Свой комплект'))}${q>1?' × '+q+' шт':''}</b>${pre.amount?`<div class="muted">Сумма: ${money(pre.amount)}</div>`:''}</div>${spec}<div style="flex:1"></div><div class="btns">${back}<button class="btn primary" type="submit" style="flex:2;min-height:54px;font-size:17px">Всё верно ✓</button></div></form>`}
+  const hw=wizHow(a),ml={terminal:'терминал',cash:'наличные'}[a.method]||'';const fd=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
+  const rows=[['Город',wizCity(a)],['Доставка',hw.t],hw.delivery==='pickup'?['Самовывоз',[fd(a.date),a.slot].filter(Boolean).join(', ')]:['Адрес',a.addr],hw.delivery!=='pickup'&&a.date?['Когда',[fd(a.date),a.slot].filter(Boolean).join(', ')]:null,
+   ['Оплата',hw.cod?'при получении':a.pay==='kaspi'?'заказ Kaspi':a.pay==='partial'?`частично ${a.prepaid||''} ₸ (${ml})`:`полностью (${ml})`],a.kaspi?['Kaspi №',a.kaspi]:null,['Клиент',[a.client,a.phone].filter(Boolean).join(' · ')],a.note?['Примечание',a.note]:null].filter(Boolean);
+  body=`<form data-form="wiz" class="wizbox"><div class="wizq">Проверьте заказ</div><div class="panel"><b>${esc(kit?kit.name:(pre.product||'Свой комплект'))}${q>1?' × '+q+' шт':''}</b>${pre.amount?`<div class="muted">Сумма: ${money(pre.amount*(pre.amountManual?1:1))}</div>`:''}</div>${spec}<dl class="kv">${rows.map(([k2,v])=>`<dt>${esc(k2)}</dt><dd style="white-space:pre-wrap">${esc(v||'—')}</dd>`).join('')}</dl><div style="flex:1"></div><div class="btns">${back}<button class="btn" type="button" data-act="wizFix" style="flex:1;min-height:56px;font-size:17px;background:#d83a3a;border-color:#d83a3a;color:#fff">Нет — исправить</button><button class="btn" type="submit" style="flex:1.4;min-height:56px;font-size:17px;background:#1f9d55;border-color:#1f9d55;color:#fff">Всё правильно ✓</button></div></form>`}
  else body=inp('Есть ли примечания?',`<textarea class="inp" id="wiz-note" name="note" rows="3" placeholder="Если нет — оставьте пустым">${esc(a.note||'')}</textarea><div class="checks">${['Нужны коробки','Снять видео сборки','Позвонить за час','Не звонить, писать в WhatsApp','Подъезд / домофон'].map(x=>`<button type="button" class="chip" data-act="wizChip" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`,'');
  return `${head(T)}${bar}${body}`};
 ACT.wizPick=d=>{const a=S.wiz.a,k=wizSteps(a)[S.wiz.i];if(k==='city'){a.city=d.v;a.how=null}else if(k==='how')a.how=d.v;else if(k==='pay')a.pay=d.v;else if(k==='method')a.method=d.v;wizAdvance()};
 ACT.wizBack=()=>{if(S.wiz&&S.wiz.i>0){S.wiz.i--;openSheet('wiz',null)}};
 ACT.wizDate=d=>{const i=document.querySelector('#sheet input[name="date"]');if(i)i.value=addDays(todayKey(),+d.d)};
 ACT.wizChip=d=>{const t=document.getElementById('wiz-note');if(t)t.value=(t.value.trim()?t.value.trim()+'\n':'')+d.t};
-FORM.wiz=fd=>{const a=S.wiz.a;for(const [k,v] of fd.entries())a[k]=String(v).trim();wizAdvance()};
+ACT.wizFix=()=>wizFinish(false);
+FORM.wiz=fd=>{const a=S.wiz.a;for(const [k,v] of fd.entries())a[k]=String(v).trim();const st=wizSteps(a);if(st[S.wiz.i]==='specs')return wizFinish(true);wizAdvance()};
 
 const num=v=>{const n=String(v??'').replace(/[^\d.,-]/g,'').replace(',','.');return n===''?null:+n};
 FORM.request=async fd=>{if(!S.uid)return toast('Войдите в аккаунт Claude');
