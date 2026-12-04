@@ -3231,7 +3231,7 @@ function botReply0(text){
   const mm=t.match(/марж[аыуе]\w*\s*(\d[\d\s]*)\s*(к|тыс\w*|k)?/i);
   if(mm&&!adm){t=t.replace(mm[0],' ').trim()}else if(mm){let v=+mm[1].replace(/\s/g,'');if(mm[2]||v<1000)v*=1000;BOT.margin=v;t=t.replace(mm[0],' ').trim();if(!t||t.length<3)return{html:`Маржа для своих сборок: <b>${botRub(v)}</b> (до конца этого чата).`}}
   {const modif=/^\s*(а\s|но\s|и\s|тогда|ещ[её]|добавь|убери|верни|без\s|с\s)/i.test(t);
-   if(BOT.lastT&&!botFindBase(t)&&(modif||!botUnderstood(botExtract(t)).length)&&!/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t))t=BOT.lastT+', '+t;
+   if(BOT.lastT&&!botFindBase(t)&&(modif||!botUnderstood(botExtract(t)).length)&&!/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t)&&!/(подбер|посчита|нужен|нужна|хочу|мне |клиент|\d\s*(млн|м\b|к\b|тыс)|\d{6,})/i.test(t))t=BOT.lastT+', '+t;
    BOT.effT=t}
   const forceCustom=/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t);t=t.replace(/^\s*(своя|свою|кастом|с нуля)(?![а-я])[:\s-]*/i,'');
   const req=botExtract(t);const und=botUnderstood(req);
@@ -3243,6 +3243,12 @@ function botReply0(text){
   if(req.kitBase&&/(^|[^а-я])комплект(?![а-я])/.test(t.toLowerCase())&&S.kits.some(k=>req.kitBaseFn(k)===req.kitBase&&/setup/i.test(k.name))){
     if(!req.noMon&&!req.mon){req.mon=true;und.push('монитор')}if(!req.noPer&&!req.per){req.per=true;und.push('периферия')}}
   if(req.kitBase&&!und.filter(x=>!/^без /.test(x)).length&&!req.noMon&&!req.noPer&&/(на интел|на райзен|на amd|на ryzen|заменит|замени|вместо|поменя|но с |только )/i.test(t))return{html:'Замену деталей лучше считает ИИ, а он сейчас недоступен. Напишите деталь точно: например «Бегамот, i5 12400F» или «Бегамот, RTX 5070».'};
+  if(!und.length&&!req.kitBase){const bm=t.toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(млн|миллион\w*)|(\d{3})\s*(к|тыс\w*)(?![а-я])|(\d{6,7})(?!\d)/);
+    if(bm){const bud=bm[1]?Math.round(parseFloat(bm[1].replace(',','.'))*1e6):bm[3]?+bm[3]*1000:+bm[5];
+      const lst=(S.kits||[]).map(k=>({k,p:calcOrder({kitId:k.id,upgrades:[],payType:'cash'}).prices.cash})).filter(x=>x.p>0).sort((x,y)=>x.p-y.p);
+      const under=lst.filter(x=>x.p<=bud).slice(-3).reverse(),over=lst.find(x=>x.p>bud);
+      if(lst.length){const row=x=>`<div style="margin-top:6px">✅ <b>${esc(x.k.name)}</b><br>Наличными: <b>${botRub(x.p)}</b> · Kaspi: <b>${botRub(up1k(x.p/.85))}</b></div>`;
+        return{html:`<div class="muted small">Бюджет ${botRub(bud)} — подходят комплекты из каталога:</div>${under.map(row).join('')||'<div style="margin-top:6px">В этот бюджет готовых комплектов нет.</div>'}${over?`<div class="muted small" style="margin-top:6px">Чуть дороже: ${esc(over.k.name)} — ${botRub(over.p)}</div>`:''}<div class="muted small" style="margin-top:6px">Напиши название комплекта — посчитаю с учётом «без монитора», замены БП и т.д.</div>`}}}}
   if(!und.length&&!req.kitBase)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
   const cat=forceCustom?null:botCatalog(req);
   const head=und.length?`<div class="muted small">Понял: ${esc(und.join(' · '))}</div>`:(req.kitBase&&!forceCustom?`<div class="muted small">Понял: комплект ${esc(req.kitBase.replace(/^./,c=>c.toUpperCase()))}</div>`:'');
