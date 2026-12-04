@@ -3454,6 +3454,7 @@ FORM.bot=async fd=>{const t=String(fd.get('text')||'').trim();if(!t)return;
   const done=()=>{setTimeout(()=>{const el=document.getElementById('botMsgs');if(el)el.scrollTop=el.scrollHeight},40)};done();
   BOT.busy=true;let used=false;
   try{
+    if(BOTAI.off)throw new Error('ai_off');
     if(!BOTAI.off){
       const label={price_kit:'считаю комплект…',search_parts:'ищу детали…',build_custom:'собираю по деталям…',present_offer:'оформляю…'};
       const R=await botAI(t,n=>{tmp.html='<span class="muted">Думаю: '+(label[n]||'…')+'</span>';openSheet('bot',null);done()});
@@ -3466,7 +3467,8 @@ FORM.bot=async fd=>{const t=String(fd.get('text')||'').trim();if(!t)return;
     const err=String(e&&e.message||e);if(/no_key|no_relay|no_auth|no access/.test(err))BOTAI.off=true;
     BOT.msgs.splice(BOT.msgs.indexOf(tmp),1);
     let r;try{r=botReply(t)}catch(e2){r={html:'Не получилось посчитать: '+esc(e2.message||e2)}}
-    if(/^Не нашёл в тексте/.test(String(r.html).replace(/<[^>]*>/g,'').trim())||/Не нашёл в тексте/.test(r.html)){BOT.msgs.push({r:'b',html:'ИИ сейчас перегружен — отправьте сообщение ещё раз через несколько секунд.'+(S.isAdmin&&!S.viewAs?'<div class="muted small">Админу: '+esc(err.slice(0,160))+'</div>':'')})}
+    if(err==='ai_off'){BOT.msgs.push({r:'b',...r})}
+    else if(/^Не нашёл в тексте/.test(String(r.html).replace(/<[^>]*>/g,'').trim())||/Не нашёл в тексте/.test(r.html)){BOT.msgs.push({r:'b',html:'ИИ сейчас перегружен — отправьте сообщение ещё раз через несколько секунд.'+(S.isAdmin&&!S.viewAs?'<div class="muted small">Админу: '+esc(err.slice(0,160))+'</div>':'')})}
     else{BOT.msgs.push({r:'b',html:`<div class="muted small">ИИ не отвечает (${esc(err.slice(0,60))}) — считаю по правилам.</div>`});BOT.msgs.push({r:'b',...r})}}
   BOT.busy=false;openSheet('bot',null);setTimeout(()=>{const el=document.getElementById('botMsgs');if(el&&el.lastElementChild)el.lastElementChild.scrollIntoView({block:'start'});const i=document.getElementById('botIn');if(i)i.focus()},50)};
 FORM.botPrice=async fd=>{const old=S.botparts||{};let doc2={...old};
