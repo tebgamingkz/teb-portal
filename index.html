@@ -3240,6 +3240,8 @@ function botReply0(text){
     if(sw.miss)return{html:`<div>⚠️ ${esc(sw.miss)}</div>`};
     return{html:`<div>🔌 <b>${esc(sw.label)}</b>: ${esc(sw.name)}</div><div style="margin-top:6px">Доплата к стандартному БП: <b>${sw.sur?'+'+botRub(sw.sur):'без доплаты'}</b></div>${adm2?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(sw.cost)}, стандарт ${botRub((S.botparts.std&&S.botparts.std.psu||{p:18000}).p)}</div>`:''}<div class="muted small" style="margin-top:6px">Для цены целиком напишите комплект: «Бегамот SETUP, БП gold».</div>`}}
   {const fb=botFindBase(t);if(fb){req.kitBase=fb.base;req.kitBaseFn=fb.fn}}
+  if(req.kitBase&&/(^|[^а-я])комплект(?![а-я])/.test(t.toLowerCase())&&S.kits.some(k=>req.kitBaseFn(k)===req.kitBase&&/setup/i.test(k.name))){
+    if(!req.noMon&&!req.mon){req.mon=true;und.push('монитор')}if(!req.noPer&&!req.per){req.per=true;und.push('периферия')}}
   if(req.kitBase&&!und.filter(x=>!/^без /.test(x)).length&&!req.noMon&&!req.noPer&&/(на интел|на райзен|на amd|на ryzen|заменит|замени|вместо|поменя|но с |только )/i.test(t))return{html:'Замену деталей лучше считает ИИ, а он сейчас недоступен. Напишите деталь точно: например «Бегамот, i5 12400F» или «Бегамот, RTX 5070».'};
   if(!und.length&&!req.kitBase)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
   const cat=forceCustom?null:botCatalog(req);
