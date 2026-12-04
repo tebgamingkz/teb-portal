@@ -3149,7 +3149,7 @@ function botExtract(txt){const r={};for(const seg of String(txt||'').split(/[\n;
 function botKitComp(k){const sp=Object.fromEntries((k.specs||[]).map(([a,b])=>[String(a).toLowerCase(),b]));const g=n=>Object.entries(sp).find(([a])=>a.includes(n))?.[1]||'';
   const r={};const c=botSeg(g('процессор'));if(c.cpu)r.cpu=c.cpu;{const cl=g('процессор').toLowerCase().match(/i([3579])-|ryzen\s*([3579])/);if(cl)r.cpuClass=cl[1]?'intel i'+cl[1]:'ryzen '+cl[2]}const v=botSeg(g('видеокарта'));if(v.gpu){r.gpu=v.gpu;if(v.gpuDefault)r.gpuDefault=v.gpuDefault}
   const rm=botSeg('озу '+g('озу'));if(rm.ram)r.ram=rm.ram;const sd=botSeg('ssd '+g('ssd'));if(sd.ssd)r.ssd=sd.ssd;
-  r.water=/водян|жидк|(?:^|[^а-я])сво(?:[^а-я]|$)/i.test(g('охлажд'));{const mh=g('монитор').match(/(\d{3})\s*гц/i);r.monHz=mh?+mh[1]:0}r.setup=/setup/i.test(k.name||'');return r}
+  r.water=/водян|жидк|(?:^|[^а-я])сво(?:[^а-я]|$)/i.test(g('охлажд'));{const mh=g('монитор').match(/(\d{3})\s*гц/i);r.monHz=mh?+mh[1]:0}r.setup=/setup/i.test(k.name||'');r.hasMon=!!g('монитор');return r}
 const botVram=(x,d)=>x?(x.vram!=null?x.vram:(d||null)):null;
 function botHas(kc,req,key){if(key==='gpu')return !!kc.gpu&&kc.gpu.base===req.gpu.base&&(req.gpu.vram==null||botVram(kc.gpu,kc.gpuDefault)==null||botVram(kc.gpu,kc.gpuDefault)===req.gpu.vram);
   if(key==='cpu')return kc.cpu===req.cpu;
@@ -3157,7 +3157,7 @@ function botHas(kc,req,key){if(key==='gpu')return !!kc.gpu&&kc.gpu.base===req.gp
   if(key==='ram')return !!kc.ram&&(req.ram.gb==null||(kc.ram.gb||0)>=req.ram.gb)&&(!req.ram.ddr||!kc.ram.ddr||kc.ram.ddr===req.ram.ddr);
   if(key==='ssd')return (kc.ssd||0)>=req.ssd;
   if(key==='water')return !!kc.water;
-  if(key==='mon')return !!kc.setup&&(!req.monHz||(kc.monHz||0)>=req.monHz);
+  if(key==='mon')return (!!kc.setup||!!kc.hasMon)&&(!req.monHz||(kc.monHz||0)>=req.monHz);
   if(key==='per')return !!kc.setup;
   if(key==='hdd')return false;return true}
 function botUpFits(uc,req,key,kc){if(uc.neg)return false;
@@ -3169,7 +3169,7 @@ function botUpFits(uc,req,key,kc){if(uc.neg)return false;
   if(key==='water')return !!uc.water;
   if(key==='per')return !!uc.per;if(key==='mon')return !!uc.mon;return false}
 function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','water','per','mon'].filter(k=>req[k]!=null&&req[k]!==false&&!(k==='ram'&&req.ram.gb==null)&&!(k==='hdd'&&typeof req.hdd!=='number'));
-  if(!keys.length)return null;
+  if(!keys.length&&!req.kitBase)return null;
   const ups=S.upgrades.filter(u=>u.price!=null&&u.price!=='').map(u=>({u,c:botSeg(u.name)}));
   /* доплаты в каталоге посчитаны от железа Бегамота: работают только если у комплекта этот узел такой же, как у Бегамота */
   const bk=S.kits.find(x=>x.family==='Бегамот'&&!/setup|монитор/i.test(x.name||''))||S.kits.find(x=>x.family==='Бегамот');const bc=bk?botKitComp(bk):{};
@@ -3177,8 +3177,8 @@ function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','w
     if(key==='gpu')return !!kc.gpu&&!!bc.gpu&&kc.gpu.base===bc.gpu.base;if(key==='cpu')return !!kc.cpu&&kc.cpu===bc.cpu;
     if(key==='ram')return !!kc.ram&&!!bc.ram&&kc.ram.gb===bc.ram.gb&&kc.ram.ddr===bc.ram.ddr;if(key==='ssd')return !!kc.ssd&&kc.ssd===bc.ssd;return true};
   const res=[];
-  for(const k of S.kits){if(k.custom||k.price==null||k.price===''||!(k.specs||[]).length)continue;if(req.family&&k.family!==req.family)continue;const kc=botKitComp(k);const add=[],miss=[];
-    for(const key of keys){if(botHas(kc,req,key))continue;
+  for(const k of S.kits){if(k.custom||k.price==null||k.price===''||!(k.specs||[]).length)continue;if(req.kitBase&&req.kitBaseFn(k)!==req.kitBase)continue;const kc=botKitComp(k);const add=[],miss=[];
+    for(const key of keys){if((key==='per'&&req.noPer)||(key==='mon'&&req.noMon))continue;if(botHas(kc,req,key))continue;
       const fit=ups.filter(x=>(!x.u.family||x.u.family===k.family)&&(!x.u.kits||x.u.kits.includes(k.id))&&((key!=='mon'&&key!=='per')||+x.u.price>0)&&(x.u.family||['gpu','cpu','ram','ssd'].indexOf(key)<0||sameAsBase(kc,key))&&botUpFits(x.c,req,key,kc)).sort((a,b)=>(+a.u.price)-(+b.u.price))[0];
       if(fit)add.push(fit.u);else miss.push(key)}
     let adj=0,adjNote='';const STDx=(S.botparts&&S.botparts.std)||{};
@@ -3187,6 +3187,7 @@ function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','w
       if(!keep.length){const d=ups.find(x=>/^без периферии/i.test(x.u.name)&&upFits(x.u,k));if(d)add.push(d.u)}
       else{const nm={kb:'клавиатуры',mouse:'мыши',headset:'наушников',pad:'коврика'};const rm=['kb','mouse','headset','pad'].filter(i=>!keep.includes(i)&&STDx[i]);
         if(rm.length){adj=-rm.reduce((a,i)=>a+(+STDx[i].p||0),0);adjNote='Без '+rm.map(i=>nm[i]).join(', ')}}}
+    if(kc.setup&&((req.noMon&&!req.mon&&!add.some(u=>/^без монитора/i.test(u.name)))||(req.noPer&&!(req.keep||[]).length&&!add.some(u=>/^без периферии/i.test(u.name)))))continue;
     const uniq=[...new Map(add.map(u=>[u.id,u])).values()];
     res.push({k,ups:uniq,miss,adj,adjNote,total:+k.price+adj+uniq.reduce((a,u)=>a+(+u.price||0),0)})}
   const ok=res.filter(r=>!r.miss.length).sort((a,b)=>a.ups.length-b.ups.length||((!(req.per||req.mon)&&botKitComp(a.k).setup)-(!(req.per||req.mon)&&botKitComp(b.k).setup))||a.total-b.total);
@@ -3197,7 +3198,7 @@ function botUnderstood(req){const p=[];
   if(req.gpu)p.push((req.gpu.pre||'rtx').toUpperCase()+' '+req.gpu.base.replace(/(ti|super|xt)$/,' $1').toUpperCase().replace(' TI',' Ti').replace(' SUPER',' Super')+(req.gpu.vram?' '+req.gpu.vram+' ГБ':''));
   if(req.ram)p.push('ОЗУ '+(req.ram.gb?req.ram.gb+' ГБ':'')+(req.ram.ddr?' DDR'+req.ram.ddr:''));
   if(req.ssd)p.push('SSD '+(req.ssd>=1000?(req.ssd/1000)+' ТБ':req.ssd+' ГБ'));
-  if(req.water)p.push('водяное охлаждение');if(req.per)p.push('периферия');if(req.mon)p.push('монитор');
+  if(req.water)p.push('водяное охлаждение');if(req.per&&!req.noPer)p.push('периферия');if(req.mon&&!req.noMon)p.push('монитор');if(req.noMon)p.push('без монитора');if(req.noPer)p.push('без периферии');
   return p}
 const botCash=(cash)=>({cash,kaspi:up1k(cash/.85)});
 function botPriceLine(cash){const p=botCash(cash);return `Наличными: ${botRub(p.cash)}\nKaspi: ${botRub(p.kaspi)} — от ${botRub(ceil(p.kaspi/24))}/мес на 24`}
@@ -3207,11 +3208,14 @@ function botReply(text){
   if(mm&&!adm){t=t.replace(mm[0],' ').trim()}else if(mm){let v=+mm[1].replace(/\s/g,'');if(mm[2]||v<1000)v*=1000;BOT.margin=v;t=t.replace(mm[0],' ').trim();if(!t||t.length<3)return{html:`Маржа для своих сборок: <b>${botRub(v)}</b> (до конца этого чата).`}}
   const forceCustom=/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t);t=t.replace(/^\s*(своя|свою|кастом|с нуля)(?![а-я])[:\s-]*/i,'');
   const req=botExtract(t);const und=botUnderstood(req);
-  {const tn=t.toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот[а-я]*/g,'бегамот');const fams=[...new Set(S.kits.map(k=>k.family).filter(Boolean))];
-   const fm=fams.find(f=>{const fn=String(f).toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот/,'бегамот');return fn.length>2&&tn.includes(fn)});if(fm)req.family=fm}
-  if(!und.length)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
+  {const nz=x=>String(x||'').toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот[а-я]*/g,'бегамот');const tn=nz(t);
+   const base=k=>nz(k.name).replace(/\(.*?\)/g,' ').replace(/\+.*$/,' ').replace(/(^|\s)(setup|сетап|пк)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+   const bs=[...new Set(S.kits.filter(k=>!k.custom).map(base).filter(b=>b.length>=4))].filter(b=>tn.includes(b)).sort((a,b)=>b.length-a.length);
+   if(bs.length){req.kitBase=bs[0];req.kitBaseFn=base}}
+  if(req.kitBase&&!und.filter(x=>!/^без /.test(x)).length&&!req.noMon&&!req.noPer&&/(на интел|на райзен|на amd|на ryzen|заменит|замени|вместо|поменя|но с |только )/i.test(t))return{html:'Замену деталей лучше считает ИИ, а он сейчас недоступен. Напишите деталь точно: например «Бегамот, i5 12400F» или «Бегамот, RTX 5070».'};
+  if(!und.length&&!req.kitBase)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
   const cat=forceCustom?null:botCatalog(req);
-  const head=`<div class="muted small">Понял: ${esc(und.join(' · '))}</div>`;
+  const head=und.length?`<div class="muted small">Понял: ${esc(und.join(' · '))}</div>`:(req.kitBase&&!forceCustom?`<div class="muted small">Понял: комплект ${esc(req.kitBase.replace(/^./,c=>c.toUpperCase()))}</div>`:'');
   if(cat&&cat.ok.length){const b=cat.ok[0],alt=cat.ok.find(x=>x.k.id!==b.k.id&&x.total>b.total);
     const c=calcOrder({kitId:b.k.id,upgrades:b.ups.map(u=>u.id),payType:'cash'});const P=c.prices;
     const sp=(b.k.specs||[]).map(([a,v])=>a+': '+v);
