@@ -3252,6 +3252,13 @@ function botReply0(text){
   if(!und.length&&!req.kitBase)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
   const cat=forceCustom?null:botCatalog(req);
   const head=und.length?`<div class="muted small">Понял: ${esc(und.join(' · '))}</div>`:(req.kitBase&&!forceCustom?`<div class="muted small">Понял: комплект ${esc(req.kitBase.replace(/^./,c=>c.toUpperCase()))}</div>`:'');
+  {const bm=t.toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(млн|миллион\w*)|(\d{3})\s*(к|тыс\w*)(?![а-я])|(?<![\d.,])(\d{6,7})(?!\d)/);
+   const bud=bm?(bm[1]?Math.round(parseFloat(bm[1].replace(',','.'))*1e6):bm[3]?+bm[3]*1000:+bm[5]):0;
+   if(bud&&cat&&cat.ok.length&&!req.kitBase){
+    const ls=cat.ok.map(x=>({x,p:calcOrder({kitId:x.k.id,upgrades:x.ups.map(u=>u.id),payType:'cash'}).prices.cash+(+x.adj||0)})).sort((a,b)=>a.p-b.p);
+    const under=ls.filter(z=>z.p<=bud).slice(-3).reverse(),over=ls.find(z=>z.p>bud);
+    const row=z=>`<div style="margin-top:6px">✅ <b>${esc(z.x.k.name)}</b>${z.x.ups.length?'<div class="small">'+z.x.ups.map(u=>esc(u.name)+' <b>'+(+u.price>=0?'+':'−')+botRub(Math.abs(+u.price))+'</b>').join('<br>')+'</div>':' '}Наличными: <b>${botRub(z.p)}</b> · Kaspi: <b>${botRub(up1k(z.p/.85))}</b></div>`;
+    return{html:`${head}<div class="muted small">Бюджет ${botRub(bud)}:</div>${under.map(row).join('')||'<div style="margin-top:6px">С такими условиями в бюджет комплектов нет.</div>'}${over?`<div class="muted small" style="margin-top:6px">Чуть дороже: ${esc(over.x.k.name)} — ${botRub(over.p)}</div>`:''}`}}}
   if(cat&&cat.ok.length){const b=cat.ok[0],alt=cat.ok.find(x=>x.k.id!==b.k.id&&x.total>b.total);
     const c=calcOrder({kitId:b.k.id,upgrades:b.ups.map(u=>u.id),payType:'cash'});const adjv=+b.adj||0;const P={cash:c.prices.cash+adjv,kaspi:adjv?up1k((c.prices.cash+adjv)/.85):c.prices.kaspi};
     const sp=(b.k.specs||[]).map(([a,v])=>a+': '+v);
