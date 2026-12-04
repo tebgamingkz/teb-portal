@@ -3172,7 +3172,7 @@ function botUpFits(uc,req,key,kc){if(uc.neg)return false;
   if(key==='water')return !!uc.water;
   if(key==='per')return !!uc.per;if(key==='mon')return !!uc.mon;return false}
 function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','water','per','mon'].filter(k=>req[k]!=null&&req[k]!==false&&!(k==='ram'&&req.ram.gb==null)&&!(k==='hdd'&&typeof req.hdd!=='number'));
-  if(!keys.length&&!req.kitBase)return null;
+  if(!keys.length&&!req.kitBase&&!req.swap)return null;
   const ups=S.upgrades.filter(u=>u.price!=null&&u.price!=='').map(u=>({u,c:botSeg(u.name)}));
   /* доплаты в каталоге посчитаны от железа Бегамота: работают только если у комплекта этот узел такой же, как у Бегамота */
   const bk=S.kits.find(x=>x.family==='Бегамот'&&!/setup|монитор/i.test(x.name||''))||S.kits.find(x=>x.family==='Бегамот');const bc=bk?botKitComp(bk):{};
@@ -3184,15 +3184,16 @@ function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','w
     for(const key of keys){if((key==='per'&&req.noPer&&!(req.keep||[]).length)||(key==='mon'&&req.noMon))continue;if(botHas(kc,req,key))continue;
       const fit=ups.filter(x=>(!x.u.family||x.u.family===k.family)&&(!x.u.kits||x.u.kits.includes(k.id))&&((key!=='mon'&&key!=='per')||+x.u.price>0)&&(x.u.family||['gpu','cpu','ram','ssd'].indexOf(key)<0||sameAsBase(kc,key))&&botUpFits(x.c,req,key,kc)).sort((a,b)=>(+a.u.price)-(+b.u.price))[0];
       if(fit)add.push(fit.u);else miss.push(key)}
-    let adj=0,adjNote='';const STDx=(S.botparts&&S.botparts.std)||{};
+    let adj=0,adjNote='';const adjLines=[];const STDx=(S.botparts&&S.botparts.std)||{};
     if(kc.setup&&req.noMon&&!req.mon){const d=ups.find(x=>/^без монитора/i.test(x.u.name)&&upFits(x.u,k));if(d)add.push(d.u)}
     if(kc.setup&&req.noPer){const keep=req.keep||[];
       if(!keep.length){const d=ups.find(x=>/^без периферии/i.test(x.u.name)&&upFits(x.u,k));if(d)add.push(d.u)}
       else{const nm={kb:'клавиатуры',mouse:'мыши',headset:'наушников',pad:'коврика'};const rm=['kb','mouse','headset','pad'].filter(i=>!keep.includes(i)&&STDx[i]);
-        if(rm.length){adj=-rm.reduce((a,i)=>a+(+STDx[i].p||0),0);adjNote='Без '+rm.map(i=>nm[i]).join(', ')}}}
+        if(rm.length){const v=-rm.reduce((a,i)=>a+(+STDx[i].p||0),0);adj+=v;adjNote='Без '+rm.map(i=>nm[i]).join(', ');adjLines.push({t:adjNote,v})}}}
+    if(req.swap&&!req.swap.miss){const sv=req.swap.sur;adj+=sv;adjLines.push({t:req.swap.label+': '+req.swap.name,v:sv})}
     if(kc.setup&&((req.noMon&&!req.mon&&!add.some(u=>/^без монитора/i.test(u.name)))||(req.noPer&&!(req.keep||[]).length&&!add.some(u=>/^без периферии/i.test(u.name)))))continue;
     const uniq=[...new Map(add.map(u=>[u.id,u])).values()];
-    res.push({k,ups:uniq,miss,adj,adjNote,total:+k.price+adj+uniq.reduce((a,u)=>a+(+u.price||0),0)})}
+    res.push({k,ups:uniq,miss,adj,adjNote,adjLines,total:+k.price+adj+uniq.reduce((a,u)=>a+(+u.price||0),0)})}
   const ok=res.filter(r=>!r.miss.length).sort((a,b)=>a.ups.length-b.ups.length||((!(req.per||req.mon)&&botKitComp(a.k).setup)-(!(req.per||req.mon)&&botKitComp(b.k).setup))||a.total-b.total);
   return{ok,keys}}
 const botRub=n=>money(n);
@@ -3205,6 +3206,21 @@ function botUnderstood(req){const p=[];
   return p}
 const botCash=(cash)=>({cash,kaspi:up1k(cash/.85)});
 function botPriceLine(cash){const p=botCash(cash);return `Наличными: ${botRub(p.cash)}\nKaspi: ${botRub(p.kaspi)} — от ${botRub(ceil(p.kaspi/24))}/мес на 24`}
+function botSwap(t){const P=S.botparts;if(!P||!P.data||!P.data.psu)return null;const tn=String(t||'').toLowerCase().replace(/ё/g,'е');
+  if(!/(блок[а-я]*\s*питани|(^|[^а-я])бп(?![а-я]))/.test(tn))return null;
+  const cert=/gold|голд|золот/.test(tn)?'Gold':/platin|платин/.test(tn)?'Platinum':/bronz|бронз/.test(tn)?'Bronze':'';
+  const wm=tn.match(/(\d{3,4})\s*(?:вт|w)(?![а-я])/)||tn.match(/(?:блок[а-я]*\s*питани[а-я]*|(?:^|[^а-я])бп)[^\d]{0,14}(\d{3,4})(?!\d)/);
+  const std=P.std&&P.std.psu?P.std.psu:{p:18000,n:'Thermaltake 650W'};
+  if(!cert&&!wm)return null;
+  const need=wm?+wm[1]:650;
+  const ok=x=>(!cert||new RegExp(cert,'i').test(x.n));
+  const pool=P.data.psu.filter(x=>x.w>=need&&ok(x));
+  const near=pool.filter(x=>x.w<=need+100);
+  const c=(near.length?near:pool).sort((a,b)=>a.p-b.p||a.w-b.w)[0];
+  const label='БП'+(cert?' '+cert:'')+' '+need+' Вт';
+  if(!c)return{label,miss:'блок питания '+(cert?cert+' ':'')+need+' Вт нет в прайсе — уточните у Адиля'};
+  const sur=Math.max(0,up1k(c.p-std.p));
+  return{label,name:c.n,sur,cost:c.p,note:'Блок питания '+c.n}}
 function botFindBase(t){const nz=x=>String(x||'').toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот[а-я]*/g,'бегамот');const tn=nz(t),tn2=tn.replace(/\s+/g,'');
   const base=k=>nz(k.name).replace(/\(.*?\)/g,' ').replace(/\+.*$/,' ').replace(/(^|\s)(setup|сетап|пк)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
   const bs=[...new Set(S.kits.filter(k=>!k.custom).map(base).filter(b=>b.length>=4))].filter(b=>tn.includes(b)||tn2.includes(b.replace(/\s+/g,''))).sort((a,b)=>b.length-a.length);
@@ -3219,6 +3235,10 @@ function botReply0(text){
    BOT.effT=t}
   const forceCustom=/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t);t=t.replace(/^\s*(своя|свою|кастом|с нуля)(?![а-я])[:\s-]*/i,'');
   const req=botExtract(t);const und=botUnderstood(req);
+  {const sw=botSwap(t);if(sw){req.swap=sw;und.push(sw.label)}}
+  if(req.swap&&!und.filter(x=>x!==req.swap.label).length&&!botFindBase(t)){const sw=req.swap,adm2=S.isAdmin&&!S.viewAs;
+    if(sw.miss)return{html:`<div>⚠️ ${esc(sw.miss)}</div>`};
+    return{html:`<div>🔌 <b>${esc(sw.label)}</b>: ${esc(sw.name)}</div><div style="margin-top:6px">Доплата к стандартному БП: <b>${sw.sur?'+'+botRub(sw.sur):'без доплаты'}</b></div>${adm2?`<div class="muted small" style="margin-top:4px">Себестоимость ${botRub(sw.cost)}, стандарт ${botRub((S.botparts.std&&S.botparts.std.psu||{p:18000}).p)}</div>`:''}<div class="muted small" style="margin-top:6px">Для цены целиком напишите комплект: «Бегамот SETUP, БП gold».</div>`}}
   {const fb=botFindBase(t);if(fb){req.kitBase=fb.base;req.kitBaseFn=fb.fn}}
   if(req.kitBase&&!und.filter(x=>!/^без /.test(x)).length&&!req.noMon&&!req.noPer&&/(на интел|на райзен|на amd|на ryzen|заменит|замени|вместо|поменя|но с |только )/i.test(t))return{html:'Замену деталей лучше считает ИИ, а он сейчас недоступен. Напишите деталь точно: например «Бегамот, i5 12400F» или «Бегамот, RTX 5070».'};
   if(!und.length&&!req.kitBase)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
@@ -3228,8 +3248,8 @@ function botReply0(text){
     const c=calcOrder({kitId:b.k.id,upgrades:b.ups.map(u=>u.id),payType:'cash'});const adjv=+b.adj||0;const P={cash:c.prices.cash+adjv,kaspi:adjv?up1k((c.prices.cash+adjv)/.85):c.prices.kaspi};
     const sp=(b.k.specs||[]).map(([a,v])=>a+': '+v);
     const lines=[b.k.name,...b.ups.map(u=>(+u.price>=0?'+ ':'− ')+u.name+' ('+(+u.price>=0?'+':'−')+botRub(Math.abs(+u.price))+')')];
-    const specsTxt=[...sp,...b.ups.map(u=>'Доп.: '+u.name),...(adjv?['Доп.: '+(b.adjNote||'Корректировка')]:[])].join('\n');
-    return{html:`${head}<div>✅ <b>По каталогу</b>: ${esc(b.k.name)}</div>${b.ups.length?`<div class="small">${b.ups.map(u=>esc(u.name)+' <b>'+(+u.price>=0?'+':'−')+botRub(Math.abs(+u.price))+'</b>').join('<br>')}</div>`:(adjv?'':'<div class="small muted">без доплат</div>')}${adjv?`<div class="small">${esc(b.adjNote||'Корректировка')} <b>−${botRub(Math.abs(adjv))}</b></div>`:''}
+    const specsTxt=[...sp,...b.ups.map(u=>'Доп.: '+u.name),...(b.adjLines||[]).map(l=>'Доп.: '+l.t)].join('\n');
+    return{html:`${head}<div>✅ <b>По каталогу</b>: ${esc(b.k.name)}</div>${b.ups.length?`<div class="small">${b.ups.map(u=>esc(u.name)+' <b>'+(+u.price>=0?'+':'−')+botRub(Math.abs(+u.price))+'</b>').join('<br>')}</div>`:(adjv?'':'<div class="small muted">без доплат</div>')}${(b.adjLines||[]).map(l=>`<div class="small">${esc(l.t)} <b>${l.v>=0?(l.v?'+':'±'):'−'}${botRub(Math.abs(l.v))}</b></div>`).join('')}
       <div style="margin-top:6px">Наличными: <b>${botRub(P.cash)}</b><br>Kaspi: <b>${botRub(P.kaspi)}</b> <span class="muted small">от ${botRub(ceil(P.kaspi/24))}/мес на 24</span></div>
       ${alt?`<div class="muted small" style="margin-top:6px">Дороже: ${esc(alt.k.name)}${alt.ups.length?' + доплаты':''} — ${botRub(calcOrder({kitId:alt.k.id,upgrades:alt.ups.map(u=>u.id),payType:'cash'}).prices.cash+(+alt.adj||0))}</div>`:''}`,
       cash:P.cash,specs:specsTxt,kitId:b.k.id,ups:b.ups.map(u=>u.id),adj:adjv}}
