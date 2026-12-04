@@ -3177,7 +3177,7 @@ function botCatalog(req){const keys=['gpu','cpu','cpuClass','ram','ssd','hdd','w
     if(key==='gpu')return !!kc.gpu&&!!bc.gpu&&kc.gpu.base===bc.gpu.base;if(key==='cpu')return !!kc.cpu&&kc.cpu===bc.cpu;
     if(key==='ram')return !!kc.ram&&!!bc.ram&&kc.ram.gb===bc.ram.gb&&kc.ram.ddr===bc.ram.ddr;if(key==='ssd')return !!kc.ssd&&kc.ssd===bc.ssd;return true};
   const res=[];
-  for(const k of S.kits){if(k.custom||k.price==null||k.price===''||!(k.specs||[]).length)continue;const kc=botKitComp(k);const add=[],miss=[];
+  for(const k of S.kits){if(k.custom||k.price==null||k.price===''||!(k.specs||[]).length)continue;if(req.family&&k.family!==req.family)continue;const kc=botKitComp(k);const add=[],miss=[];
     for(const key of keys){if(botHas(kc,req,key))continue;
       const fit=ups.filter(x=>(!x.u.family||x.u.family===k.family)&&(!x.u.kits||x.u.kits.includes(k.id))&&((key!=='mon'&&key!=='per')||+x.u.price>0)&&(x.u.family||['gpu','cpu','ram','ssd'].indexOf(key)<0||sameAsBase(kc,key))&&botUpFits(x.c,req,key,kc)).sort((a,b)=>(+a.u.price)-(+b.u.price))[0];
       if(fit)add.push(fit.u);else miss.push(key)}
@@ -3207,6 +3207,8 @@ function botReply(text){
   if(mm&&!adm){t=t.replace(mm[0],' ').trim()}else if(mm){let v=+mm[1].replace(/\s/g,'');if(mm[2]||v<1000)v*=1000;BOT.margin=v;t=t.replace(mm[0],' ').trim();if(!t||t.length<3)return{html:`Маржа для своих сборок: <b>${botRub(v)}</b> (до конца этого чата).`}}
   const forceCustom=/^\s*(своя|свою|кастом|с нуля)(?![а-я])/i.test(t);t=t.replace(/^\s*(своя|свою|кастом|с нуля)(?![а-я])[:\s-]*/i,'');
   const req=botExtract(t);const und=botUnderstood(req);
+  {const tn=t.toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот[а-я]*/g,'бегамот');const fams=[...new Set(S.kits.map(k=>k.family).filter(Boolean))];
+   const fm=fams.find(f=>{const fn=String(f).toLowerCase().replace(/ё/g,'е').replace(/б[аеэ]г[ае]мот/,'бегамот');return fn.length>2&&tn.includes(fn)});if(fm)req.family=fm}
   if(!und.length)return{html:'Не нашёл в тексте процессор, видеокарту, память или SSD. Напишите как клиент: «Ryzen 7 7800X3D, RTX 5070, 32 ГБ DDR5, 1 ТБ SSD».'};
   const cat=forceCustom?null:botCatalog(req);
   const head=`<div class="muted small">Понял: ${esc(und.join(' · '))}</div>`;
