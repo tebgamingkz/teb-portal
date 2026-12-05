@@ -1132,7 +1132,7 @@ VIEW.orders=()=>{
   const bar=sm?`<div class="selbar"><span><b class="num">${sel.size}</b> выбрано</span><button class="btn sm" data-act="selAll">${list.length&&list.every(o=>sel.has(o.id))?'Снять все':'Выбрать все'}</button><span class="spacer"></span>
     <button class="btn sm danger" data-act="bulkCancel" ${sel.size?'':'disabled'}>${S.bulkAsk==='cancel'?'Точно отменить?':'Отменить'}</button>
     <button class="btn sm ${S.bulkAsk==='done'?'good':'primary'}" data-act="bulkDone" ${sel.size?'':'disabled'}>${S.bulkAsk==='done'?`Точно? ${sel.size} шт.`:'✓ Выполнено'}</button></div>`:'';
-  return `<div class="section-h"><h2>Заказы</h2><span class="spacer"></span><span class="muted small num">${list.length}</span>${adm?`<button class="btn sm ${sm?'primary':''}" data-act="selMode">${sm?'Готово':'Выбрать'}</button>`:''}</div>
+  return `<div class="section-h"><h2>Заказы</h2><span class="spacer"></span><span class="muted small num">${list.length}</span>${adm&&!S.viewAs?`<button class="btn sm" data-act="exportOrders">⬇ CSV</button>`:''}${adm?`<button class="btn sm ${sm?'primary':''}" data-act="selMode">${sm?'Готово':'Выбрать'}</button>`:''}</div>
   <input class="inp" id="ordersQ" data-keep data-input="ordersQ" placeholder="Поиск: номер, телефон, город" value="${esc(S.f.ordersQ)}">
   ${dayBar}${day?daySum:`<div class="chips">${Object.entries(sets).map(([k,[t,fn]])=>`<button class="chip" data-act="fOrders" data-v="${k}" aria-pressed="${f===k}">${t}<span class="n">${S.orders.filter(fn).length}</span></button>`).join('')}</div>`}
   ${sm?'<div class="muted small">Отметьте заказы и нажмите «✓ Выполнено» — они закроются как доставленные, без заполнения.</div>':''}
@@ -3028,6 +3028,13 @@ ACT.unuseBlank=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;const o=S.orders.fin
   const bid=o.blankId,bn=o.blankNum||'';
   if(!await upd(doc('stock/'+bid),{status:'ready',orderId:null,orderNum:'',usedAt:null,usedBy:null}))return;
   if(await upd(doc('orders/'+o.id),{blankId:null,blankNum:null,history:hist(o,'Заготовка '+bn+' возвращена в готовые (заказ закрыт другим ПК)')})){toast('Заготовка '+bn+' снова в готовых')}};
+ACT.exportOrders=()=>{if(!S.isAdmin||S.viewAs)return;
+  const H=['Номер','Дата продажи','Kaspi №','Клиент','Телефон','Товар','Город','Получение','Оплата','Сумма','Оплачено','Предоплата','Остаток','Этап','Курьер статус','Оплата у курьера','Сдано как','Заготовка','Склад списан'];
+  const q=v=>{v=v==null?'':String(v).replace(/\r?\n/g,' ');return /[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=[...S.orders].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(o=>{const c=o.courier||{};let due='';try{due=dueOf(o)}catch(e){}
+    return [o.num,saleDay(o),o.kaspiNum,o.client,o.phone,o.product||kitOf(o.kitId)?.name,o.city,(()=>{try{return deliveryLine(o)}catch(e){return o.delivery||''}})(),PAY[o.payType]||o.payType,o.amount,o.paid,o.prepaid,due,o.stage,c.status,c.paidAmount,c.handedMethod,o.blankNum,o.stockDeducted?'да':''].map(q).join(';')});
+  const csv='\ufeff'+H.join(';')+'\n'+rows.join('\n');
+  const b=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='teb-orders-'+dayKey(Date.now())+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Скачано заказов: '+rows.length)};
 ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}try{await doc('stock/'+d.id).delete();toast('Заготовка удалена')}catch(e){toast(errText(e))}};
 ACT.pickBlank=d=>{S.f.pickB=null;openSheet('pickBlank',d.id)};
 ACT.selBlank=d=>{S.f.pickB=d.v;paintSheet()};
