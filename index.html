@@ -653,9 +653,9 @@ const dueOf=o=>Math.max(0,(+o.amount||0)-(o.paid==='partial'?(+o.prepaid||0):0))
 const DELIV={install:'Доставить и подключить',drop:'Просто доставить',pickup:'Самовывоз',delivery:'Доставка'};
 const DTYPE=[
  {id:'alm_cod',t:'Алматы · доставка + установка · оплата после получения',s:'Алм · установка · оплата после получения',hot:1,city:'Алматы',delivery:'install',paid:'cod'},
+ {id:'alm_drop',t:'Алматы · просто доставка',s:'Алм · просто доставка',hot:1,city:'Алматы',delivery:'drop'},
  {id:'zammler',t:'Kaspi межгород (Заммлер)',s:'Kaspi Заммлер',hot:1,delivery:'drop',other:1},
  {id:'indrive',t:'Межгород InDrive',s:'InDrive межгород',hot:1,delivery:'drop',other:1},
- {id:'alm_drop',t:'Алматы · просто доставка',s:'Алм · просто доставка',city:'Алматы',delivery:'drop'},
  {id:'ast_cod',t:'Астана · оплата после проверки',s:'Астана · оплата после проверки',city:'Астана',paid:'cod'},
  {id:'krg_cod',t:'Караганда · оплата после проверки',s:'Караганда · оплата после проверки',city:'Караганда',paid:'cod'}];
 const dtOf=id=>DTYPE.find(x=>x.id===id);
