@@ -2121,7 +2121,6 @@ FORM.payProof=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)
   else if(kind==='terminal'){at=fromLocalInput(fd.get('at'));if(!at)return toast('Укажите время оплаты')}
   const pr={kind,ref,at,by:whoId(),ts:Date.now()};
   if(await upd(doc('orders/'+o.id),{payProof:pr,history:hist(o,'Оплата подтверждена: '+(kind==='kaspi'?'Kaspi '+ref:kind==='cash'?'наличные':'терминал '+fmtDT(at)))}))toast('Оплата подтверждена')};
-ACT.payProofClear=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{payProof:null,history:hist(o,'Подтверждение оплаты снято')}))toast('Снято')};
 function invoiceBlock(o){
   const inv=o.invoice;
   if(inv&&inv.status==='sent')return `<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:var(--warn)">
@@ -3047,6 +3046,7 @@ ACT.unuseBlank=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;const o=S.orders.fin
   const bid=o.blankId,bn=o.blankNum||'';
   if(!await upd(doc('stock/'+bid),{status:'ready',orderId:null,orderNum:'',usedAt:null,usedBy:null}))return;
   if(await upd(doc('orders/'+o.id),{blankId:null,blankNum:null,history:hist(o,'Заготовка '+bn+' возвращена в готовые (заказ закрыт другим ПК)')})){toast('Заготовка '+bn+' снова в готовых')}};
+ACT.payProofClear=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{payProof:null,history:hist(o,'Подтверждение оплаты снято')}))toast('Снято')};
 ACT.exportOrders=()=>{if(!S.isAdmin||S.viewAs)return;
   const H=['Номер','Дата продажи','Kaspi №','Клиент','Телефон','Товар','Город','Получение','Оплата','Сумма','Оплачено','Предоплата','Остаток','Этап','Курьер статус','Оплата у курьера','Сдано как','Заготовка','Склад списан','Оплата подтв.','Подтв. ссылка'];
   const q=v=>{v=v==null?'':String(v).replace(/\r?\n/g,' ');return /[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
