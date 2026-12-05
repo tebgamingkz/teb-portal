@@ -2116,11 +2116,6 @@ function payProofBlock(o){
     <div class="field"><label for="pp-r-${esc(o.id)}">Номер заказа Kaspi (для Kaspi)</label><input class="inp num" id="pp-r-${esc(o.id)}" name="ref" inputmode="numeric" value="${esc(o.kaspiNum||'')}"></div>
     <div class="field"><label for="pp-t-${esc(o.id)}">Время оплаты (для терминала)</label><input class="inp" type="datetime-local" id="pp-t-${esc(o.id)}" name="at"></div>
     <button class="btn good" type="submit">Подтвердить оплату ✓</button></form></div>`}
-FORM.payProof=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const kind=fd.get('kind');let ref='',at=null;
-  if(kind==='kaspi'){ref=String(fd.get('ref')||'').replace(/\D/g,'');if(ref.length<6)return toast('Впишите номер заказа Kaspi')}
-  else if(kind==='terminal'){at=fromLocalInput(fd.get('at'));if(!at)return toast('Укажите время оплаты')}
-  const pr={kind,ref,at,by:whoId(),ts:Date.now()};
-  if(await upd(doc('orders/'+o.id),{payProof:pr,history:hist(o,'Оплата подтверждена: '+(kind==='kaspi'?'Kaspi '+ref:kind==='cash'?'наличные':'терминал '+fmtDT(at)))}))toast('Оплата подтверждена')};
 function invoiceBlock(o){
   const inv=o.invoice;
   if(inv&&inv.status==='sent')return `<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:var(--warn)">
@@ -3079,6 +3074,11 @@ async function sysChat(text){try{await col('chat').add({at:Date.now(),sys:true,t
 
 /* ---------- forms ---------- */
 const FORM={};
+FORM.payProof=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const kind=fd.get('kind');let ref='',at=null;
+  if(kind==='kaspi'){ref=String(fd.get('ref')||'').replace(/\D/g,'');if(ref.length<6)return toast('Впишите номер заказа Kaspi')}
+  else if(kind==='terminal'){at=fromLocalInput(fd.get('at'));if(!at)return toast('Укажите время оплаты')}
+  const pr={kind,ref,at,by:whoId(),ts:Date.now()};
+  if(await upd(doc('orders/'+o.id),{payProof:pr,history:hist(o,'Оплата подтверждена: '+(kind==='kaspi'?'Kaspi '+ref:kind==='cash'?'наличные':'терминал '+fmtDT(at)))}))toast('Оплата подтверждена')};
 /* ---------- пошаговое оформление заказа: один вопрос на экран ---------- */
 const WIZ_HOW=[
  {id:'alm_drop',t:'Алматы — доставить',only:'Алматы',delivery:'drop',dtype:'alm_drop'},
