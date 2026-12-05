@@ -2090,6 +2090,7 @@ SHEET.order=id=>{
   </dl>
   <div class="btns">${actions}</div>
   ${canManage&&o.stage!=='cancelled'?invoiceBlock(o):''}
+  ${o.stage!=='cancelled'?payProofBlock(o):''}
   ${k&&!k.custom?`<details ${o.stage==='queue'&&role()==='builder'?'open':''}><summary class="eyebrow" style="cursor:pointer">Комплектация</summary><div style="margin-top:8px">${specsHtml(k,(o.upgrades||[]).map(upOf).filter(Boolean))}</div></details>`:''}
   <div class="section-h"><div class="eyebrow">Фото и видео сборки · ${media.length}</div><span class="spacer"></span>
    ${S.assets?`<label class="btn sm" for="up-${esc(o.id)}">${icon('cam')}Добавить</label><input type="file" id="up-${esc(o.id)}" accept="image/*,video/*" multiple hidden data-change="upload" data-id="${esc(o.id)}">`:''}</div>
@@ -2103,6 +2104,24 @@ SHEET.order=id=>{
   ${(o.history||[]).length?`<details><summary class="muted small" style="cursor:pointer">История (${o.history.length})</summary>${o.history.slice().reverse().map(h=>`<div class="note"><div class="small">${esc(h.t)}</div><div class="meta">${esc(nameOf(h.by))} · ${fmtDT(h.at)}</div></div>`).join('')}</details>`:''}`;
 };
 
+function payProofBlock(o){
+  const pr=o.payProof;
+  const KN={kaspi:'Kaspi магазин',cash:'Наличные',terminal:'Терминал'};
+  if(pr&&pr.kind){const d=pr.kind==='kaspi'?'заказ №'+esc(pr.ref||''):pr.kind==='terminal'?'оплата '+(pr.at?fmtDT(pr.at):''):'получено';
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px;border-color:var(--good)"><div class="section-h"><h2>✅ Оплата подтверждена</h2><span class="spacer"></span><button class="btn sm" data-act="payProofClear" data-id="${esc(o.id)}">Изменить</button></div>
+    <div class="small">${esc(KN[pr.kind]||pr.kind)} · ${d} · ${esc(nameOf(pr.by))} ${pr.ts?fmtDT(pr.ts):''}</div></div>`}
+  return `<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:var(--warn)"><div class="section-h"><h2>Подтверждение оплаты</h2><span class="spacer"></span><span class="pill warn">не подтверждена</span></div>
+   <form class="form" data-form="payProof" data-id="${esc(o.id)}">
+    <div class="field"><label for="pp-k-${esc(o.id)}">Как оплатили</label><select class="inp" id="pp-k-${esc(o.id)}" name="kind"><option value="kaspi">Kaspi магазин — номер заказа</option><option value="cash">Наличные — ок</option><option value="terminal">Терминал — время оплаты</option></select></div>
+    <div class="field"><label for="pp-r-${esc(o.id)}">Номер заказа Kaspi (для Kaspi)</label><input class="inp num" id="pp-r-${esc(o.id)}" name="ref" inputmode="numeric" value="${esc(o.kaspiNum||'')}"></div>
+    <div class="field"><label for="pp-t-${esc(o.id)}">Время оплаты (для терминала)</label><input class="inp" type="datetime-local" id="pp-t-${esc(o.id)}" name="at"></div>
+    <button class="btn good" type="submit">Подтвердить оплату ✓</button></form></div>`}
+FORM.payProof=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const kind=fd.get('kind');let ref='',at=null;
+  if(kind==='kaspi'){ref=String(fd.get('ref')||'').replace(/\D/g,'');if(ref.length<6)return toast('Впишите номер заказа Kaspi')}
+  else if(kind==='terminal'){at=fromLocalInput(fd.get('at'));if(!at)return toast('Укажите время оплаты')}
+  const pr={kind,ref,at,by:whoId(),ts:Date.now()};
+  if(await upd(doc('orders/'+o.id),{payProof:pr,history:hist(o,'Оплата подтверждена: '+(kind==='kaspi'?'Kaspi '+ref:kind==='cash'?'наличные':'терминал '+fmtDT(at)))}))toast('Оплата подтверждена')};
+ACT.payProofClear=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{payProof:null,history:hist(o,'Подтверждение оплаты снято')}))toast('Снято')};
 function invoiceBlock(o){
   const inv=o.invoice;
   if(inv&&inv.status==='sent')return `<div class="panel" style="display:flex;flex-direction:column;gap:8px;border-color:var(--warn)">
@@ -3029,10 +3048,10 @@ ACT.unuseBlank=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;const o=S.orders.fin
   if(!await upd(doc('stock/'+bid),{status:'ready',orderId:null,orderNum:'',usedAt:null,usedBy:null}))return;
   if(await upd(doc('orders/'+o.id),{blankId:null,blankNum:null,history:hist(o,'Заготовка '+bn+' возвращена в готовые (заказ закрыт другим ПК)')})){toast('Заготовка '+bn+' снова в готовых')}};
 ACT.exportOrders=()=>{if(!S.isAdmin||S.viewAs)return;
-  const H=['Номер','Дата продажи','Kaspi №','Клиент','Телефон','Товар','Город','Получение','Оплата','Сумма','Оплачено','Предоплата','Остаток','Этап','Курьер статус','Оплата у курьера','Сдано как','Заготовка','Склад списан'];
+  const H=['Номер','Дата продажи','Kaspi №','Клиент','Телефон','Товар','Город','Получение','Оплата','Сумма','Оплачено','Предоплата','Остаток','Этап','Курьер статус','Оплата у курьера','Сдано как','Заготовка','Склад списан','Оплата подтв.','Подтв. ссылка'];
   const q=v=>{v=v==null?'':String(v).replace(/\r?\n/g,' ');return /[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const rows=[...S.orders].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(o=>{const c=o.courier||{};let due='';try{due=dueOf(o)}catch(e){}
-    return [o.num,saleDay(o),o.kaspiNum,o.client,o.phone,o.product||kitOf(o.kitId)?.name,o.city,(()=>{try{return deliveryLine(o)}catch(e){return o.delivery||''}})(),PAY[o.payType]||o.payType,o.amount,o.paid,o.prepaid,due,o.stage,c.status,c.paidAmount,c.handedMethod,o.blankNum,o.stockDeducted?'да':''].map(q).join(';')});
+    return [o.num,saleDay(o),o.kaspiNum,o.client,o.phone,o.product||kitOf(o.kitId)?.name,o.city,(()=>{try{return deliveryLine(o)}catch(e){return o.delivery||''}})(),PAY[o.payType]||o.payType,o.amount,o.paid,o.prepaid,due,o.stage,c.status,c.paidAmount,c.handedMethod,o.blankNum,o.stockDeducted?'да':'',o.payProof?.kind||'',o.payProof?(o.payProof.kind==='kaspi'?o.payProof.ref:o.payProof.kind==='terminal'?(o.payProof.at?new Date(o.payProof.at).toISOString():''):'ок'):''].map(q).join(';')});
   const csv='\ufeff'+H.join(';')+'\n'+rows.join('\n');
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='teb-orders-'+dayKey(Date.now())+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Скачано заказов: '+rows.length)};
 ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}try{await doc('stock/'+d.id).delete();toast('Заготовка удалена')}catch(e){toast(errText(e))}};
