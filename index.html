@@ -1870,6 +1870,18 @@ VIEW.pay=()=>{
     <div class="total-s">${days.filter(d=>d.w).length} выходов · ${days.reduce((a,d)=>a+d.mine,0)} продаж · ${days.filter(d=>d.w&&d.met).length} дней с планом</div>
   </div>
   ${goalCard(mid,month,td,daysLeft,true)}
+  ${(()=>{const sch=S.schedule[mid]||[];const hasS=sch.some(Boolean);const wk=k=>!hasS||!!sch[(new Date(k+'T12:00:00Z').getUTCDay()+6)%7];
+    const pot=k=>{const pl=planOf(k);return pl>0&&wk(k)?PAY_PLAN+PAY_SALE*pl:0};
+    const dow=(new Date(t+'T12:00:00Z').getUTCDay()+6)%7;const ws=addDays(t,-dow),we=addDays(ws,6);
+    const calc=(a,b)=>{const ks=keysBetween(a,b).filter(k=>k>=payStart());let plan=0,fact=0,earn=0,potn=0;
+      ks.forEach(k=>{plan+=planOf(k);if(k<=t)fact+=teamSales(k);if(k<t){const d=payDay(mid,k);earn+=d.total;potn+=d.total}else{potn+=pot(k)}});
+      return{plan,fact,earn,potn}};
+    const W=calc(ws,we),M=calc(P.s,P.e);const T={plan:planOf(t),fact:teamSales(t)};
+    const row=(l,x,sub)=>`<div class="kpi"><span class="eyebrow">${l}</span><span class="v num">${x.fact} / ${x.plan||'—'}</span><span class="s">${x.plan>x.fact?'осталось '+(x.plan-x.fact)+' продаж':x.plan?'план закрыт 🔥':'план не задан'}${sub||''}</span></div>`;
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="section-h"><h2>🎯 Цели команды</h2><span class="spacer"></span><span class="muted small">план выполнен → оклад ${nfmt(PAY_PLAN)} + ${nfmt(PAY_SALE)} за каждую продажу</span></div>
+     <div class="kpis">${row('Сегодня',T,'')}${row('Неделя',W,'')}${row('Месяц ('+fmtDay(P.s)+' — '+fmtDay(P.e)+')',M,'')}</div>
+     <div class="kpis two"><div class="kpi"><span class="eyebrow">Потенциал за неделю</span><span class="v num">${money(W.potn)}</span><span class="s">если закрывать план каждый день</span></div>
+     <div class="kpi"><span class="eyebrow">Потенциал за месяц</span><span class="v num">${money(M.potn)}</span><span class="s">сейчас заработано ${money(M.earn)}</span></div></div></div>`})()}
   <div class="panel" style="display:flex;flex-direction:column;gap:10px">
    <div class="section-h"><h2>Сегодня</h2><span class="spacer"></span><span class="pill ${td.met?'good':'warn'}">${td.met?'план выполнен 🔥':'план ещё не закрыт'}</span></div>
    <div class="kpis two">
