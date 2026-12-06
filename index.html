@@ -878,11 +878,11 @@ const BEG_BOM=[
  {name:'Thermaltake 650W 80+ Bronze',cat:'Блоки питания',key:['thermaltake'],all:['650']}];
 const PERI_RE=/монитор|клавиатур|мыш|наушник|ковр|адаптер|wi-?fi|кабель|кронштейн|периферия/i;
 const isComp=st=>!PERI_RE.test(((st&&st.cat)||'')+' '+((st&&st.name)||''));
-const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':8,'2026-12-07':8,'2026-12-08':8,'2026-12-09':8,'2026-12-10':8,'2026-12-11':8,'2026-12-12':12,'2026-12-13':12,'2026-12-14':12,'2026-12-15':12,'2026-12-16':12,'2026-12-17':12,'2026-12-18':12,'2026-12-19':12,'2026-12-20':12,'2026-12-21':12,'2026-12-22':12,'2026-12-23':12,'2026-12-24':12,'2026-12-25':20,'2026-12-26':20,'2026-12-27':20,'2026-12-28':20,'2026-12-29':20,'2026-12-30':20,'2026-12-31':20,'2027-01-01':6};
+const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':6,'2026-12-07':6,'2026-12-08':6,'2026-12-09':8,'2026-12-10':8,'2026-12-11':8,'2026-12-12':12,'2026-12-13':12,'2026-12-14':12,'2026-12-15':12,'2026-12-16':12,'2026-12-17':12,'2026-12-18':12,'2026-12-19':12,'2026-12-20':12,'2026-12-21':12,'2026-12-22':12,'2026-12-23':12,'2026-12-24':12,'2026-12-25':20,'2026-12-26':20,'2026-12-27':20,'2026-12-28':20,'2026-12-29':20,'2026-12-30':20,'2026-12-31':20,'2027-01-01':6};
 let planBusy=false;
-async function seedDecPlan(){if(planBusy||!S.isAdmin||S.viewAs||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan2')==='1')return}catch(e){}
+async function seedDecPlan(){if(planBusy||!S.isAdmin||S.viewAs||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan3')==='1')return}catch(e){}
   const days={...S.plan};let ch=false;for(const [k,v] of Object.entries(DEC_PLAN)){if(+(days[k]?.plan||0)!==v){days[k]={...(days[k]||{}),plan:v};ch=true}}
-  const flag=()=>{try{localStorage.setItem('teb.seed.decplan2','1')}catch(e){}};
+  const flag=()=>{try{localStorage.setItem('teb.seed.decplan3','1')}catch(e){}};
   if(!ch){flag();return}
   planBusy=true;const ok=await put(doc('config/plan'),{days});planBusy=false;if(ok){flag();toast('План команды на декабрь загружен: 400 продаж')}}
 let bomBusy=false;
