@@ -1117,21 +1117,21 @@ function netChart(P){
   return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Чистая прибыль по дням периода">${g}</svg>`;
 }
 
+const ACCTS=[['kaspi_ip','Kaspi Pay — ИП Науменко'],['kaspi_teb','Kaspi Pay — Teb.kz'],['cash','Наличные'],['halyk','Халык TEB.KZ'],['kaspi_adil','Kaspi Адиль'],['kaspi_maxim','Kaspi Максим']];
+const accName=id=>(ACCTS.find(x=>x[0]===id)||[0,id||'—'])[1];
+const accBal=()=>((S.margins&&S.margins._accounts)||{}).bal||{};
+const saveBal=bal=>put(doc('margins/_accounts'),{bal,at:Date.now()});
+const SPEND_QUICK=['Магазин','Бензин','Курьер Актау','Курьер Атырау','Такси','Доставка'];
 VIEW.exp=()=>{
   if(!S.isAdmin||S.viewAs)return `<div class="card"><div class="muted">Раздел только для администратора.</div></div>`;
-  const t=todayKey();const p=S.f.expP||'month';
-  const rng={today:[t,t],d7:[addDays(t,-6),t],month:[t.slice(0,8)+'01',t],all:['0000-00-00','9999-99-99']}[p]||[t.slice(0,8)+'01',t];
-  const list=S.expenses.filter(e=>e.date>=rng[0]&&e.date<=rng[1]).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
-  const sum=list.reduce((a,e)=>a+(+e.amount||0),0);
-  const byCat={};list.forEach(e=>{byCat[e.cat||'Прочее']=(byCat[e.cat||'Прочее']||0)+(+e.amount||0)});
-  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
-  const ps=[['today','Сегодня'],['d7','7 дней'],['month','Месяц'],['all','Всё']];
-  return `<div class="section-h"><h2>Расходы</h2><span class="spacer"></span><button class="btn sm primary" data-act="newExp">${icon('plus')}Расход</button></div>
-  <div class="chips">${ps.map(([v,l])=>`<button class="chip" data-act="expP" data-v="${v}" aria-pressed="${p===v}">${l}</button>`).join('')}</div>
-  <div class="kpi"><span class="eyebrow">Итого за период</span><span class="v num">${money(sum)}</span><span class="s">${list.length} записей</span></div>
-  ${cats.length?`<div class="list">${cats.map(([c,v])=>`<div class="row" style="cursor:default"><div class="main"><div class="t1">${esc(c)}</div></div><div class="side"><div class="num">${money(v)}</div></div></div>`).join('')}</div>`:''}
-  <div class="section-h"><h2>Записи</h2></div>
-  <div class="list">${list.length?list.map(e=>`<button class="row" data-act="editExp" data-id="${esc(e.id)}"><div class="main"><div class="t1">${esc(e.cat||'')}${e.memberId?` · ${esc(nameOf(e.memberId))}`:''}</div><div class="t2">${esc(fmtDay(e.date))}${e.note?' · '+esc(e.note):''}</div></div><div class="side"><div class="num">${money(e.amount)}</div></div></button>`).join(''):'<div class="muted small" style="padding:12px">Пока нет расходов за период.</div>'}</div>`};
+  const bal=accBal();const total=ACCTS.reduce((a,[id])=>a+(+bal[id]||0),0);
+  const list=S.expenses.filter(e=>e.kind==='spend').sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100);
+  const spent=list.reduce((a,e)=>a+(+e.amount||0),0);
+  return `<div class="section-h"><h2>Расходы</h2><span class="spacer"></span><button class="btn sm primary" data-act="newSpend">${icon('plus')}Списать</button></div>
+  <div class="kpi"><span class="eyebrow">На счетах всего</span><span class="v num">${money(total)}</span><span class="s">нажмите на счёт, чтобы поправить остаток</span></div>
+  <div class="list">${ACCTS.map(([id,n])=>`<button class="row" data-act="acctEdit" data-id="${esc(id)}"><div class="main"><div class="t1">${esc(n)}</div></div><div class="side"><div class="num">${money(+bal[id]||0)}</div></div></button>`).join('')}</div>
+  <div class="section-h"><h2>История списаний</h2><span class="spacer"></span><span class="muted small num">${list.length?'−'+money(spent):''}</span></div>
+  <div class="list">${list.length?list.map(e=>`<button class="row" data-act="editSpend" data-id="${esc(e.id)}"><div class="main"><div class="t1">${esc(e.what||'Расход')}</div><div class="t2">${esc(fmtDay(e.date))} · ${esc(accName(e.acct))}${e.note?' · '+esc(e.note):''}</div></div><div class="side"><div class="num" style="color:var(--bad,#e5484d)">−${money(e.amount)}</div></div></button>`).join(''):'<div class="muted small" style="padding:12px">Списаний пока нет.</div>'}</div>`};
 VIEW.orders=()=>{
   const f=S.f.orders,q=(S.f.ordersQ||'').toLowerCase().trim();
   const active=o=>!['delivered','cancelled'].includes(o.stage);
@@ -2524,6 +2524,19 @@ SHEET.day=k=>{const d=S.days[k]||{};const live=dayStats(k);
    <div class="field"><label for="df-oth">Прочее (Kaspi-маркетинг), ₸</label><input class="inp num" id="df-oth" name="other" inputmode="numeric" value="${esc(d.other??'')}"></div></div>
    <button class="btn primary" type="submit">Сохранить день</button></form>`};
 
+SHEET.spend=id=>{const e=id?S.expenses.find(x=>x.id===id):{acct:S.f.lastAcct||'cash'};if(id&&!e)return null;
+  const hist=[...new Set(S.expenses.filter(x=>x.what).map(x=>x.what))].slice(0,30);
+  return `${head(id?'Списание':'Новое списание')}<form class="form" data-form="spend" data-id="${esc(id||'')}">
+   <div class="field"><label for="sp-w">Что / куда (магазин, бензин, курьер Актау…)</label><input class="inp" id="sp-w" name="what" list="sp-list" required autocomplete="off" value="${esc(e.what||'')}" ${id?'':'autofocus'}><datalist id="sp-list">${[...new Set([...SPEND_QUICK,...hist])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+   <div class="chips">${SPEND_QUICK.map(x=>`<button class="chip" type="button" onclick="document.getElementById('sp-w').value='${x}'">${esc(x)}</button>`).join('')}</div>
+   <div class="grid2"><div class="field"><label for="sp-a">Сумма, ₸ (спишется со счёта)</label><input class="inp num" id="sp-a" name="amount" inputmode="numeric" required value="${esc(e.amount??'')}"></div>
+   <div class="field"><label for="sp-c">Со счёта</label><select class="inp" id="sp-c" name="acct">${ACCTS.map(([v,t])=>opt(v,t,e.acct)).join('')}</select></div></div>
+   <div class="field"><label for="sp-n">Примечание — для чего</label><input class="inp" id="sp-n" name="note" value="${esc(e.note||'')}"></div>
+   <div class="btns"><button class="btn primary" type="submit" style="flex:1">Списать</button>${id?`<button class="btn danger" type="button" data-act="delSpend" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`};
+SHEET.acct=id=>{const bal=accBal();
+  return `${head(accName(id),'Сколько сейчас на счёте')}<form class="form" data-form="acct" data-id="${esc(id)}">
+   <div class="field"><label for="ac-b">Остаток, ₸</label><input class="inp num" id="ac-b" name="bal" inputmode="numeric" required autofocus value="${esc(bal[id]??'')}"></div>
+   <button class="btn primary" type="submit">Сохранить</button></form>`};
 SHEET.exp=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),cat:'Зарплата'};if(id&&!e)return null;
   return `${head(id?'Расход':'Новый расход')}<form class="form" data-form="exp" data-id="${esc(id||'')}">
    <div class="grid2"><div class="field"><label for="ef-d">Дата</label><input class="inp" type="date" id="ef-d" name="date" value="${esc(e.date)}"></div>
@@ -2941,8 +2954,13 @@ ACT.newStock=()=>S.isAdmin&&openSheet('stockItem',null);
 ACT.editStock=d=>S.isAdmin&&openSheet('stockItem',d.id);
 ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
-ACT.expP=d=>{S.f.expP=d.v;paint()};
 ACT.newExp=()=>openSheet('exp',null);
+ACT.newSpend=()=>openSheet('spend',null);
+ACT.editSpend=d=>openSheet('spend',d.id);
+ACT.acctEdit=d=>openSheet('acct',d.id);
+ACT.delSpend=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить? Сумма вернётся на счёт';return}
+  const e=S.expenses.find(x=>x.id===d.id);if(!e)return;const bal={...accBal()};if(e.acct)bal[e.acct]=(+bal[e.acct]||0)+(+e.amount||0);
+  try{await saveBal(bal);await doc('expenses/'+d.id).delete();closeSheet()}catch(er){toast(errText(er))}};
 ACT.editExp=d=>openSheet('exp',d.id);
 ACT.cfg=()=>openSheet('cfg');
 ACT.priceCustom=d=>openSheet('priceCustom',d.id);
@@ -3094,6 +3112,15 @@ async function sysChat(text){try{await col('chat').add({at:Date.now(),sys:true,t
 
 /* ---------- forms ---------- */
 const FORM={};
+FORM.spend=async(fd,f)=>{const id=f.dataset.id;const amt=num(fd.get('amount'))||0;if(!amt)return toast('Укажите сумму');const what=(fd.get('what')||'').trim();if(!what)return toast('Напишите, на что');
+  const acct=fd.get('acct')||'cash';const bal={...accBal()};
+  if(id){const o=S.expenses.find(x=>x.id===id);if(o&&o.acct)bal[o.acct]=(+bal[o.acct]||0)+(+o.amount||0)}
+  bal[acct]=(+bal[acct]||0)-amt;
+  const data={kind:'spend',cat:'Расход',what,amount:amt,acct,note:(fd.get('note')||'').trim()};
+  if(!await saveBal(bal))return;
+  const ok=id?await upd(doc('expenses/'+id),data):await put(col('expenses').doc(),{...data,date:todayKey(),at:Date.now(),by:whoId()});
+  if(ok){S.f.lastAcct=acct;closeSheet();toast('Списано '+money(amt))}};
+FORM.acct=async(fd,f)=>{const bal={...accBal()};bal[f.dataset.id]=num(fd.get('bal'))||0;if(await saveBal(bal)){closeSheet();toast('Остаток сохранён')}};
 FORM.payProof=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)return;const kind=fd.get('kind');let ref='',at=null;
   if(kind==='kaspi'){ref=String(fd.get('ref')||'').replace(/\D/g,'');if(ref.length<6)return toast('Впишите номер заказа Kaspi')}
   else if(kind==='terminal'){at=fromLocalInput(fd.get('at'));if(!at)return toast('Укажите время оплаты')}
