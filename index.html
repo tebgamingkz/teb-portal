@@ -806,7 +806,12 @@ const DATA_PATCHES=[
    const gone=m=>m.role!=='admin'&&m.active!==false&&/(^|[^а-яёa-z])(амир|аружан|дима)($|[^а-яёa-z])/.test(String(m.name||'').toLowerCase());
    for(const m of S.team.filter(gone)){if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
      if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}}return true}},
+ {id:'elnura-manager-removed-2026-12-06',label:'Ельнура (менеджер) убрана из команды; Ельнур (сборщик) остаётся',run:async()=>{if(!S.loaded.has('team'))return false;
+   const gone=S.team.filter(m=>m.role==='manager'&&m.active!==false&&/^\s*[эеё]л[ьъ]?нур[а]?\s*$/i.test(String(m.name||'')));
+   for(const m of gone){if(!await upd(doc('team/'+m.id),{active:false,firedAt:Date.now()}))return false;
+     if(m.userId){try{await doc('members/'+m.userId).delete()}catch(e){return false}}}return true}},
  {id:'elnura-added-2026-12-03',label:'Ельнура добавлена в команду (менеджер)',run:async()=>{if(!S.loaded.has('team'))return false;
+   return true; /* отменено 06.12: менеджер Ельнура убрана */
    const ex=S.team.find(m=>/(^|[^а-яё])[эеё]л[ьъ]?нур/.test(String(m.name||'').toLowerCase()));
    if(ex)return ex.active===false?await upd(doc('team/'+ex.id),{active:true}):true;
    return await put(doc('team/elnura'),{active:true,city:'',lead:false,name:'Ельнура',role:'manager',userId:null})}},
