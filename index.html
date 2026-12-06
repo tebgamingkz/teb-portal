@@ -582,6 +582,7 @@ const IC={
  alm:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/>',
  courier:'<path d="M2.5 6.5h11v9.5h-11zM13.5 10h4l3 3.2V16h-7"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
  stock:'<path d="M3 20.5V9l9-5.5L21 9v11.5"/><path d="M7 20.5v-7.5h10v7.5M7 16.5h10"/>',
+ exp:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
  money:'<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6 9.5v.1M18 15.5v.1"/>',
  team:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/>',
  sched:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -678,7 +679,7 @@ const QUAL={hot:['Горячий','bad'],warm:['Тёплый','warn'],cold:['Х�
 const SOURCES=['WhatsApp (Meta)','Instagram','Kaspi','Рекомендация','Шоурум','Другое'];
 const ROLES={admin:'Администратор',manager:'Менеджер',builder:'Сборщик',courier:'Курьер'};
 const CITIES=['Алматы','Караганда'];
-const EXP_CATS=['Зарплата','Бонус','Kaspi-маркетинг','Аренда','Доставка','Закупка','Прочее'];
+const EXP_CATS=['Зарплата','Бонус','Kaspi-маркетинг','Реклама','Аренда','Офис','Доставка','Закупка','Комплектующие','Налоги','Прочее'];
 const SEV={low:['Низкая',''],mid:['Средняя','warn'],high:['Критично','bad']};
 const INC_ST={open:['Открыт','bad'],work:['В работе','warn'],done:['Решён','good']};
 const INC_KIND={problem:['Проблема',''],replace:['Замена по браку','warn'],refund:['Возврат','bad']};
@@ -690,11 +691,11 @@ const num=i.orderNum||o?.num||'';const cy=i.city||o?.city||'',ad=i.address||o?.a
 return `${head}${i.item?' '+i.item:''}${num?' по заказу №'+num:''}\n\n❗ Причина: ${i.title||'—'}\n\n🏙️ Адрес: ${addr||'—'}\n📞 Номер: ${ph||'—'}\n⌛ Время - ${i.when||'уточним днем завтра'}\n\n✅ TEB GAMING — гарантия на связи`}
 const SHIP={kaspi:'Kaspi Доставка',indrive:'InDrive',pickup:'Самовывоз',courier:'Наш курьер'};
 const WEEK=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const TAB_T={dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',stock:'Склад',money:'Финансы',team:'Команда',sched:'График'};
+const TAB_T={exp:'Расходы',dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',stock:'Склад',money:'Финансы',team:'Команда',sched:'График'};
 const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь рейса',notes:'Путевой лист',calc:'Тариф',mchat:'Рация менеджеров',pay:'Рейсовые',bpay:'Рейсовые',build:'Погрузка',inc:'ДТП и поломки',chat:'Рация CB',courier:'Рейсы',alm:'Маршруты',stock:'Терминал',money:'Касса',team:'Автоколонна',sched:'Смены'};
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
- admin:['dash','orders','alm','pre','notes','stock','build','money','team','calc','mchat','inc','chat','courier'],
+ admin:['dash','orders','alm','pre','notes','stock','build','money','exp','team','calc','mchat','inc','chat','courier'],
  manager:['notes','orders','alm','pre','calc','mchat','pay','build','inc','sched'],
  builder:['build','alm','bpay','inc','sched'],
  courier:['courier','alm','sched']};
@@ -875,6 +876,8 @@ const BEG_BOM=[
  {name:'RTX 5060 DUAL 8GB',cat:'Видеокарты',key:['dual'],all:['5060']},
  {name:'M.2 512GB PNY',cat:'Накопители',key:['pny'],all:['512']},
  {name:'Thermaltake 650W 80+ Bronze',cat:'Блоки питания',key:['thermaltake'],all:['650']}];
+const PERI_RE=/монитор|клавиатур|мыш|наушник|ковр|адаптер|wi-?fi|кабель|кронштейн|периферия/i;
+const isComp=st=>!PERI_RE.test(((st&&st.cat)||'')+' '+((st&&st.name)||''));
 let bomBusy=false;
 async function seedBegemotBOM(){if(bomBusy||!S.isAdmin||S.viewAs||!S.ready)return;const k=(S.kits||[]).find(x=>x.id==='begemot');if(!k||(k.items||[]).length)return;bomBusy=true;
   try{try{if(localStorage.getItem('teb.seed.begbom')==='1')return}catch(e){}
@@ -1114,6 +1117,21 @@ function netChart(P){
   return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Чистая прибыль по дням периода">${g}</svg>`;
 }
 
+VIEW.exp=()=>{
+  if(!S.isAdmin||S.viewAs)return `<div class="card"><div class="muted">Раздел только для администратора.</div></div>`;
+  const t=todayKey();const p=S.f.expP||'month';
+  const rng={today:[t,t],d7:[addDays(t,-6),t],month:[t.slice(0,8)+'01',t],all:['0000-00-00','9999-99-99']}[p]||[t.slice(0,8)+'01',t];
+  const list=S.expenses.filter(e=>e.date>=rng[0]&&e.date<=rng[1]).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
+  const sum=list.reduce((a,e)=>a+(+e.amount||0),0);
+  const byCat={};list.forEach(e=>{byCat[e.cat||'Прочее']=(byCat[e.cat||'Прочее']||0)+(+e.amount||0)});
+  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const ps=[['today','Сегодня'],['d7','7 дней'],['month','Месяц'],['all','Всё']];
+  return `<div class="section-h"><h2>Расходы</h2><span class="spacer"></span><button class="btn sm primary" data-act="newExp">${icon('plus')}Расход</button></div>
+  <div class="chips">${ps.map(([v,l])=>`<button class="chip" data-act="expP" data-v="${v}" aria-pressed="${p===v}">${l}</button>`).join('')}</div>
+  <div class="kpi"><span class="eyebrow">Итого за период</span><span class="v num">${money(sum)}</span><span class="s">${list.length} записей</span></div>
+  ${cats.length?`<div class="list">${cats.map(([c,v])=>`<div class="row" style="cursor:default"><div class="main"><div class="t1">${esc(c)}</div></div><div class="side"><div class="num">${money(v)}</div></div></div>`).join('')}</div>`:''}
+  <div class="section-h"><h2>Записи</h2></div>
+  <div class="list">${list.length?list.map(e=>`<button class="row" data-act="editExp" data-id="${esc(e.id)}"><div class="main"><div class="t1">${esc(e.cat||'')}${e.memberId?` · ${esc(nameOf(e.memberId))}`:''}</div><div class="t2">${esc(fmtDay(e.date))}${e.note?' · '+esc(e.note):''}</div></div><div class="side"><div class="num">${money(e.amount)}</div></div></button>`).join(''):'<div class="muted small" style="padding:12px">Пока нет расходов за период.</div>'}</div>`};
 VIEW.orders=()=>{
   const f=S.f.orders,q=(S.f.ordersQ||'').toLowerCase().trim();
   const active=o=>!['delivered','cancelled'].includes(o.stage);
@@ -1594,7 +1612,7 @@ const B_SHIFT=4000,B_BUILD=3000,B_DEFECT=3;
 const bPayStart=()=>S.config.bPayStart||'2026-11-22';
 const bMe=()=>S.isAdmin?(S.f.bWho&&S.team.some(m=>m.id===S.f.bWho)?S.f.bWho:realBuilders()[0]?.id):whoId();
 const builtBy=o=>o.builtBy||o.builderId;
-const bBuilds=(mid,k)=>S.orders.filter(o=>o.builtAt&&o.stage!=='cancelled'&&builtBy(o)===mid&&dayKey(o.builtAt)===k);
+const bBuilds=(mid,k)=>[...S.orders.filter(o=>o.builtAt&&o.stage!=='cancelled'&&!o.blankId&&builtBy(o)===mid&&dayKey(o.builtAt)===k),...(S.blanks||[]).filter(b=>(b.status==='ready'||b.status==='used')&&(b.builtBy||b.builderId)===mid&&b.readyAt&&dayKey(b.readyAt)===k).map(b=>({blank:true,id:b.id}))]; /* заготовка = сборка в ЗП; заказ из заготовки — не считается */
 function bWorked(mid,k){const wd=(new Date(k+'T12:00:00Z').getUTCDay()+6)%7;if((S.schedule[mid]||[])[wd])return true;
   return S.orders.some(o=>(o.history||[]).some(h=>h.by===mid&&dayKey(h.at)===k))}
 function bDay(mid,k){const L=(S.paylog[mid]||{})[k]||{};const real=bBuilds(mid,k).length;let builds=L.sales!=null?+L.sales:real;
@@ -2923,6 +2941,7 @@ ACT.newStock=()=>S.isAdmin&&openSheet('stockItem',null);
 ACT.editStock=d=>S.isAdmin&&openSheet('stockItem',d.id);
 ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
+ACT.expP=d=>{S.f.expP=d.v;paint()};
 ACT.newExp=()=>openSheet('exp',null);
 ACT.editExp=d=>openSheet('exp',d.id);
 ACT.cfg=()=>openSheet('cfg');
@@ -3054,6 +3073,7 @@ ACT.pickBlank=d=>{S.f.pickB=null;openSheet('pickBlank',d.id)};
 ACT.selBlank=d=>{S.f.pickB=d.v;paintSheet()};
 ACT.useBlank=async d=>{const o=S.orders.find(x=>x.id===d.id),b=(S.blanks||[]).find(x=>x.id===d.b);if(!o||!b)return;if(b.status!=='ready')return toast('Эту заготовку уже взяли');
   const bid=b.builtBy||b.builderId||whoId();
+  {const kk=kitOf(o.kitId);if(kk&&!b.noDeduct){for(const it of (kk.items||[])){const st=S.stock.find(x=>x.id===it.sku);if(st&&!isComp(st))await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}}} /* со склада при заказе — периферия, комплектующие списаны при заготовке */
   if(!await upd(doc('stock/'+b.id),{status:'used',orderId:o.id,orderNum:o.num||'',usedAt:Date.now(),usedBy:whoId()}))return;
   o.builderId=bid;o.stockDeducted=true;
   if(await upd(doc('orders/'+o.id),{builderId:bid,stockDeducted:true,blankId:b.id,blankNum:blankName(b),history:hist(o,'Взята заготовка '+blankName(b)+' ('+nameOf(bid)+')')})){S.f.pickB=null;closeSheet();await ACT.packed({id:o.id})}};
@@ -3684,7 +3704,7 @@ FORM.courHand=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)
   if(await upd(doc('orders/'+o.id),{courier:{...(o.courier||{}),status:'handed',handedMethod:fd.get('method'),handedNote:(fd.get('note')||'').trim(),handedAt:Date.now()},history:hist(o,'Деньги сданы: '+fd.get('method'))})){closeSheet();toast('Деньги переданы')}};
 async function saveCost(key,v){if(!S.isAdmin)return true;return put(doc('costs/'+key),{cost:v,at:Date.now()})}
 FORM.blank=async fd=>{const k=kitOf(fd.get('kitId'));const n=nextBlankN();const me=whoId();
-  const noDed=!!fd.get('noDeduct');let deducted=false;if(!noDed&&k&&(k.items||[]).length){for(const it of k.items){const st=S.stock.find(x=>x.id===it.sku);if(st)await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}deducted=true}
+  const noDed=!!fd.get('noDeduct');let deducted=false;if(!noDed&&k&&(k.items||[]).length){for(const it of k.items){const st=S.stock.find(x=>x.id===it.sku);if(st&&isComp(st))await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}deducted=true}
   const ok=await put(col('stock').doc(),{kind:'blank',n,kitId:k?.id||null,product:k?.name||'',caseModel:fd.get('color')||'',upgrades:fd.getAll('up'),note:String(fd.get('note')||'').trim(),status:'building',builderId:me,createdAt:Date.now(),stockDeducted:deducted,noDeduct:noDed});
   if(ok){closeSheet();toast('Заготовка З-'+n+' создана'+(deducted?', склад списан':noDed?', без списания':''));sysChat(`🧩 ${nameOf(me)} собирает заготовку З-${n} (${k?.name||''})`)}};
 FORM.stock=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||'').trim(),cat:(fd.get('cat')||'').trim(),qty:num(fd.get('qty'))||0,min:num(fd.get('min'))||0};
