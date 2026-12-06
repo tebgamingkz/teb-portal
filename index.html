@@ -845,7 +845,7 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   doc('config/botparts').onSnapshot(x=>{S.botparts=x.exists?x.data():null},()=>{});
   doc('config/main').onSnapshot(s=>{if(s.exists)S.config={...S.config,...s.data()};schedulePaint()},()=>{});
   if(S.isAdmin)doc('config/patches').onSnapshot(s=>{S.patchesDone=s.exists?(s.data().done||[]):[];runPatches()},()=>{});
-  doc('config/plan').onSnapshot(s=>{S.plan=s.exists?(s.data().days||{}):{};schedulePaint()},()=>{});
+  doc('config/plan').onSnapshot(s=>{S.plan=s.exists?(s.data().days||{}):{};schedulePaint();setTimeout(seedDecPlan,2500)},()=>{});
   subCol('paylog',col('paylog'),a=>{S.paylog=Object.fromEntries(a.map(d=>[d.id,d.days||{}]))});
   subCol('goals',col('goals'),a=>{S.goals=Object.fromEntries(a.map(d=>[d.id,d]))});
   doc('config/bonus').onSnapshot(s=>{S.bonus=s.exists?s.data():{};schedulePaint()},()=>{});
@@ -878,6 +878,13 @@ const BEG_BOM=[
  {name:'Thermaltake 650W 80+ Bronze',cat:'Блоки питания',key:['thermaltake'],all:['650']}];
 const PERI_RE=/монитор|клавиатур|мыш|наушник|ковр|адаптер|wi-?fi|кабель|кронштейн|периферия/i;
 const isComp=st=>!PERI_RE.test(((st&&st.cat)||'')+' '+((st&&st.name)||''));
+const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':6,'2026-12-07':6,'2026-12-08':6,'2026-12-09':6,'2026-12-10':6,'2026-12-11':6,'2026-12-12':13,'2026-12-13':13,'2026-12-14':13,'2026-12-15':14,'2026-12-16':14,'2026-12-17':14,'2026-12-18':14,'2026-12-19':14,'2026-12-20':14,'2026-12-21':14,'2026-12-22':14,'2026-12-23':14,'2026-12-24':14,'2026-12-25':24,'2026-12-26':24,'2026-12-27':24,'2026-12-28':24,'2026-12-29':24,'2026-12-30':24,'2026-12-31':23,'2027-01-01':6};
+let planBusy=false;
+async function seedDecPlan(){if(planBusy||!S.isAdmin||S.viewAs||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan')==='1')return}catch(e){}
+  const days={...S.plan};let ch=false;for(const [k,v] of Object.entries(DEC_PLAN)){if(+(days[k]?.plan||0)!==v){days[k]={...(days[k]||{}),plan:v};ch=true}}
+  const flag=()=>{try{localStorage.setItem('teb.seed.decplan','1')}catch(e){}};
+  if(!ch){flag();return}
+  planBusy=true;const ok=await put(doc('config/plan'),{days});planBusy=false;if(ok){flag();toast('План команды на декабрь загружен: 400 продаж')}}
 let bomBusy=false;
 async function seedBegemotBOM(){if(bomBusy||!S.isAdmin||S.viewAs||!S.ready)return;const k=(S.kits||[]).find(x=>x.id==='begemot');if(!k||(k.items||[]).length)return;bomBusy=true;
   try{try{if(localStorage.getItem('teb.seed.begbom')==='1')return}catch(e){}
@@ -1845,9 +1852,16 @@ VIEW.pay=()=>{
   const best=days.slice().sort((a,b)=>b.mine-a.mine)[0];
   const board=mgrs.map(m=>({m,today:portalSales(t).filter(o=>soldBy(o)===m.id).length,month:past.reduce((a,k)=>a+portalSales(k).filter(o=>soldBy(o)===m.id).length,0)})).sort((a,b)=>b.month-a.month||b.today-a.today);
   const medal=i=>['🥇','🥈','🥉'][i]||'';
+  const balCard=(()=>{if(!adm)return '';const allKeys=keysBetween(payStart(),t);const earned=allKeys.reduce((a,k)=>a+payDay(mid,k).total,0);
+    const paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>=payStart()).reduce((a,e)=>a+(+e.amount||0),0);
+    const prev=earned-month;
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>К выплате сейчас</h2><span class="spacer"></span><button class="btn sm" data-act="payOut" data-m="${esc(mid)}">${icon('plus')}Записать выдачу</button></div>
+     <div class="total-v num">${money(earned-paid)}</div>
+     <div class="muted small">Заработано с ${fmtDay(payStart())}: ${money(earned)} (прошлые периоды ${money(prev)} + этот ${money(month)}) · выдано (расходы «Зарплата»/«Бонус»): ${money(paid)}</div></div>`})();
   return `<div class="section-h"><h2 style="font-size:20px;font-family:var(--f-display)">${adm?'Зарплата менеджеров':'Моя зарплата'}</h2><span class="spacer"></span>
    ${pick?`${!adm?'<span class="muted small">просмотр как:</span>':''}<div class="chips">${mgrs.map(m=>`<button class="chip" data-act="payWho" data-v="${esc(m.id)}" aria-pressed="${m.id===mid}">${esc(m.name)}</button>`).join('')}</div>`:''}</div>
   <div class="desk2"><div>
+  ${balCard}
   <div class="total">
     <div class="eyebrow">${adm?esc(mm.name)+' · ':''}заработано за ${fmtDay(P.s)} — ${fmtDay(P.e)}</div>
     <div class="total-v num">${money(month)}</div>
@@ -2537,7 +2551,7 @@ SHEET.acct=id=>{const bal=accBal();
   return `${head(accName(id),'Сколько сейчас на счёте')}<form class="form" data-form="acct" data-id="${esc(id)}">
    <div class="field"><label for="ac-b">Остаток, ₸</label><input class="inp num" id="ac-b" name="bal" inputmode="numeric" required autofocus value="${esc(bal[id]??'')}"></div>
    <button class="btn primary" type="submit">Сохранить</button></form>`};
-SHEET.exp=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),cat:'Зарплата'};if(id&&!e)return null;
+SHEET.exp=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),cat:'Зарплата',...(S.f.expPre||{})};if(id&&!e)return null;
   return `${head(id?'Расход':'Новый расход')}<form class="form" data-form="exp" data-id="${esc(id||'')}">
    <div class="grid2"><div class="field"><label for="ef-d">Дата</label><input class="inp" type="date" id="ef-d" name="date" value="${esc(e.date)}"></div>
    <div class="field"><label for="ef-c">Категория</label><select class="inp" id="ef-c" name="cat">${EXP_CATS.map(c=>opt(c,c,e.cat)).join('')}</select></div></div>
@@ -2954,7 +2968,8 @@ ACT.newStock=()=>S.isAdmin&&openSheet('stockItem',null);
 ACT.editStock=d=>S.isAdmin&&openSheet('stockItem',d.id);
 ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
-ACT.newExp=()=>openSheet('exp',null);
+ACT.newExp=()=>{S.f.expPre=null;openSheet('exp',null)};
+ACT.payOut=d=>{S.f.expPre={memberId:d.m};openSheet('exp',null)};
 ACT.newSpend=()=>openSheet('spend',null);
 ACT.editSpend=d=>openSheet('spend',d.id);
 ACT.acctEdit=d=>openSheet('acct',d.id);
@@ -3749,7 +3764,7 @@ FORM.day=async(fd)=>{const k=fd.get('date');if(!k)return;const data={};
   for(const f of ['orders','margin','adUsd','msgs','other']){const v=num(fd.get(f));if(v!=null)data[f]=v}
   if(await put(doc('days/'+k),data)){closeSheet();toast('День сохранён')}};
 FORM.exp=async(fd,f)=>{const id=f.dataset.id;const data={date:fd.get('date'),cat:fd.get('cat'),amount:num(fd.get('amount'))||0,memberId:fd.get('memberId')||'',note:(fd.get('note')||'').trim()};
-  const ok=id?await upd(doc('expenses/'+id),data):await put(col('expenses').doc(),{...data,at:Date.now()});if(ok){closeSheet();toast('Расход сохранён')}};
+  const ok=id?await upd(doc('expenses/'+id),data):await put(col('expenses').doc(),{...data,at:Date.now()});if(ok){S.f.expPre=null;closeSheet();toast('Расход сохранён')}};
 FORM.cfg=async fd=>{const data={...S.config,warrantyMonths:num(fd.get('warrantyMonths'))||12,warrantyContact:(fd.get('warrantyContact')||'').trim(),warrantyTerms:(fd.get('warrantyTerms')||'').trim(),lastOrderNum:num(fd.get('lastOrderNum'))||0,relayUrl:(fd.get('relayUrl')||'').trim(),relayCapi:!!fd.get('relayCapi'),relayTg:!!fd.get('relayTg'),relayInc:!!fd.get('relayInc'),bBonus:num(fd.get('bBonus'))||0,bPayStart:fd.get('bPayStart')||bPayStart(),goal:num(fd.get('goal'))||0,rate:num(fd.get('rate'))||470,startDay:Math.min(28,Math.max(1,num(fd.get('startDay'))||1))};
   if(await put(doc('config/main'),data)){closeSheet();toast('Сохранено')}};
 FORM.member=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||'').trim(),role:fd.get('role'),city:fd.get('city')||'',lead:!!fd.get('lead'),active:!!fd.get('active')};
