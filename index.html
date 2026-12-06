@@ -878,11 +878,11 @@ const BEG_BOM=[
  {name:'Thermaltake 650W 80+ Bronze',cat:'Блоки питания',key:['thermaltake'],all:['650']}];
 const PERI_RE=/монитор|клавиатур|мыш|наушник|ковр|адаптер|wi-?fi|кабель|кронштейн|периферия/i;
 const isComp=st=>!PERI_RE.test(((st&&st.cat)||'')+' '+((st&&st.name)||''));
-const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':6,'2026-12-07':6,'2026-12-08':6,'2026-12-09':6,'2026-12-10':6,'2026-12-11':6,'2026-12-12':13,'2026-12-13':13,'2026-12-14':13,'2026-12-15':14,'2026-12-16':14,'2026-12-17':14,'2026-12-18':14,'2026-12-19':14,'2026-12-20':14,'2026-12-21':14,'2026-12-22':14,'2026-12-23':14,'2026-12-24':14,'2026-12-25':24,'2026-12-26':24,'2026-12-27':24,'2026-12-28':24,'2026-12-29':24,'2026-12-30':24,'2026-12-31':23,'2027-01-01':6};
+const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':8,'2026-12-07':8,'2026-12-08':8,'2026-12-09':8,'2026-12-10':8,'2026-12-11':8,'2026-12-12':12,'2026-12-13':12,'2026-12-14':12,'2026-12-15':12,'2026-12-16':12,'2026-12-17':12,'2026-12-18':12,'2026-12-19':12,'2026-12-20':12,'2026-12-21':12,'2026-12-22':12,'2026-12-23':12,'2026-12-24':12,'2026-12-25':20,'2026-12-26':20,'2026-12-27':20,'2026-12-28':20,'2026-12-29':20,'2026-12-30':20,'2026-12-31':20,'2027-01-01':6};
 let planBusy=false;
-async function seedDecPlan(){if(planBusy||!S.isAdmin||S.viewAs||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan')==='1')return}catch(e){}
+async function seedDecPlan(){if(planBusy||!S.isAdmin||S.viewAs||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan2')==='1')return}catch(e){}
   const days={...S.plan};let ch=false;for(const [k,v] of Object.entries(DEC_PLAN)){if(+(days[k]?.plan||0)!==v){days[k]={...(days[k]||{}),plan:v};ch=true}}
-  const flag=()=>{try{localStorage.setItem('teb.seed.decplan','1')}catch(e){}};
+  const flag=()=>{try{localStorage.setItem('teb.seed.decplan2','1')}catch(e){}};
   if(!ch){flag();return}
   planBusy=true;const ok=await put(doc('config/plan'),{days});planBusy=false;if(ok){flag();toast('План команды на декабрь загружен: 400 продаж')}}
 let bomBusy=false;
@@ -920,12 +920,14 @@ function paint(){
   const tabs=ROLE_TABS[r];
   if(!tabs.includes(S.tab))S.tab=tabs[0];
   paintTabs(tabs);
-  preserve(view,()=>{view.innerHTML=`<div class="view">${(VIEW[S.tab]||(()=>''))()}</div>`});
+  preserve(view,()=>{view.innerHTML=`<div class="view">${auditBanner()}${(VIEW[S.tab]||(()=>''))()}</div>`});
   if(S.tab==='alm'&&typeof almMount==='function')almMount();
   if((S.tab==='chat'||S.tab==='mchat')&&S._chatStick!==false)window.scrollTo(0,document.body.scrollHeight);
   $('#fabHost').innerHTML=fabFor(S.tab,r);
   if(S.sheet&&S.sheet.live)paintSheet();
 }
+function auditBanner(){if(!S.isAdmin||S.viewAs)return '';const k=todayKey();if((new Date(k+'T12:00:00Z').getUTCDay()+6)%7!==0)return '';if((S.config.auditDone||{})[k]||['2026-12-07'].includes(k))return '';
+  return `<div class="panel" style="border:2px solid #e5484d;background:rgba(229,72,77,.12);display:flex;flex-direction:column;gap:8px"><div style="color:#e5484d;font-weight:800;font-size:16px;letter-spacing:.2px">⚠ ПРОВЕСТИ УЧЁТ И АУДИТ ПО КАПИТАЛУ</div><div class="small">Понедельник: сверить остатки на счетах, заказы в пути, комплектующие и записать капитал.</div><div class="btns"><button class="btn" data-act="tab" data-t="exp">Открыть счета</button><button class="btn good" data-act="auditDone">Проведено ✓</button></div></div>`}
 function paintHeader(){
   const w=$('#who');
   if(!S.me){w.innerHTML='';return}
@@ -2970,6 +2972,7 @@ ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
 ACT.newExp=()=>{S.f.expPre=null;openSheet('exp',null)};
 ACT.payOut=d=>{S.f.expPre={memberId:d.m};openSheet('exp',null)};
+ACT.auditDone=async()=>{const k=todayKey();try{await doc('config/main').set({auditDone:{[k]:true}},{merge:true});S.config.auditDone={...(S.config.auditDone||{}),[k]:true};toast('Учёт отмечен');paint()}catch(e){toast(errText(e))}};
 ACT.newSpend=()=>openSheet('spend',null);
 ACT.editSpend=d=>openSheet('spend',d.id);
 ACT.acctEdit=d=>openSheet('acct',d.id);
