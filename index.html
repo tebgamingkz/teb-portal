@@ -582,6 +582,7 @@ const IC={
  alm:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/>',
  courier:'<path d="M2.5 6.5h11v9.5h-11zM13.5 10h4l3 3.2V16h-7"/><circle cx="6.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
  stock:'<path d="M3 20.5V9l9-5.5L21 9v11.5"/><path d="M7 20.5v-7.5h10v7.5M7 16.5h10"/>',
+ tasks:'<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 9l1.6 1.6L12.5 7.5M8 15h8"/>',
  exp:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
  money:'<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6 9.5v.1M18 15.5v.1"/>',
  team:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/>',
@@ -679,6 +680,8 @@ const QUAL={hot:['Горячий','bad'],warm:['Тёплый','warn'],cold:['Х�
 const SOURCES=['WhatsApp (Meta)','Instagram','Kaspi','Рекомендация','Шоурум','Другое'];
 const ROLES={admin:'Администратор',manager:'Менеджер',builder:'Сборщик',courier:'Курьер'};
 const CITIES=['Алматы','Караганда'];
+const tasksAll=()=>Object.values(S.goals||{}).filter(g=>g&&g.kind==='task');
+const myTasks=()=>{const me=whoId();return tasksAll().filter(x=>S.isAdmin&&!S.viewAs?true:(!x.assignee||x.assignee===me))};
 const EXP_CATS=['Зарплата','Бонус','Kaspi-маркетинг','Реклама','Аренда','Офис','Доставка','Закупка','Комплектующие','Налоги','Прочее'];
 const SEV={low:['Низкая',''],mid:['Средняя','warn'],high:['Критично','bad']};
 const INC_ST={open:['Открыт','bad'],work:['В работе','warn'],done:['Решён','good']};
@@ -691,12 +694,12 @@ const num=i.orderNum||o?.num||'';const cy=i.city||o?.city||'',ad=i.address||o?.a
 return `${head}${i.item?' '+i.item:''}${num?' по заказу №'+num:''}\n\n❗ Причина: ${i.title||'—'}\n\n🏙️ Адрес: ${addr||'—'}\n📞 Номер: ${ph||'—'}\n⌛ Время - ${i.when||'уточним днем завтра'}\n\n✅ TEB GAMING — гарантия на связи`}
 const SHIP={kaspi:'Kaspi Доставка',indrive:'InDrive',pickup:'Самовывоз',courier:'Наш курьер'};
 const WEEK=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const TAB_T={exp:'Расходы',dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',stock:'Склад',money:'Финансы',team:'Команда',sched:'График'};
+const TAB_T={tasks:'Задачи',exp:'Расходы',dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',stock:'Склад',money:'Финансы',team:'Команда',sched:'График'};
 const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь рейса',notes:'Путевой лист',calc:'Тариф',mchat:'Рация менеджеров',pay:'Рейсовые',bpay:'Рейсовые',build:'Погрузка',inc:'ДТП и поломки',chat:'Рация CB',courier:'Рейсы',alm:'Маршруты',stock:'Терминал',money:'Касса',team:'Автоколонна',sched:'Смены'};
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
- admin:['dash','orders','alm','pre','notes','stock','build','money','exp','team','calc','mchat','inc','chat','courier'],
- manager:['notes','orders','alm','pre','calc','mchat','pay','build','inc','sched'],
+ admin:['dash','orders','alm','pre','notes','stock','build','money','exp','tasks','team','calc','mchat','inc','chat','courier'],
+ manager:['notes','orders','alm','pre','calc','mchat','pay','tasks','build','inc','sched'],
  builder:['build','alm','bpay','inc','sched'],
  courier:['courier','alm','sched']};
 
@@ -955,6 +958,7 @@ function paintTabs(tabs){
 }
 function badgeFor(t){
   const now=Date.now();
+  if(t==='tasks')return myTasks().filter(x=>x.status!=='done').length;
   if(t==='inc')return S.incidents.filter(i=>i.status!=='done').length;
   if(t==='mchat')return S.isAdmin&&!S.viewAs?S.mchat.filter(m=>m.kind==='custom'&&m.status!=='priced').length:S.mchat.filter(m=>m.kind==='custom'&&m.status==='priced'&&m.by===whoId()&&!m.seen).length;
   if(t==='build')return S.orders.filter(o=>o.stage==='queue'&&!o.builderId).length;
@@ -1141,6 +1145,20 @@ VIEW.exp=()=>{
   <div class="list">${ACCTS.map(([id,n])=>`<button class="row" data-act="acctEdit" data-id="${esc(id)}"><div class="main"><div class="t1">${esc(n)}</div></div><div class="side"><div class="num">${money(+bal[id]||0)}</div></div></button>`).join('')}</div>
   <div class="section-h"><h2>История списаний</h2><span class="spacer"></span><span class="muted small num">${list.length?'−'+money(spent):''}</span></div>
   <div class="list">${list.length?list.map(e=>`<button class="row" data-act="editSpend" data-id="${esc(e.id)}"><div class="main"><div class="t1">${esc(e.what||'Расход')}</div><div class="t2">${esc(fmtDay(e.date))} · ${esc(accName(e.acct))}${e.note?' · '+esc(e.note):''}</div></div><div class="side"><div class="num" style="color:var(--bad,#e5484d)">−${money(e.amount)}</div></div></button>`).join(''):'<div class="muted small" style="padding:12px">Списаний пока нет.</div>'}</div>`};
+VIEW.tasks=()=>{
+  const adm=S.isAdmin&&!S.viewAs;const all=myTasks();
+  const open=all.filter(x=>x.status!=='done').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(b.createdAt||0)-(a.createdAt||0));
+  const done=all.filter(x=>x.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,10);
+  const t=todayKey();
+  const card=x=>{const tg=+x.target||0,pr=+x.progress||0;const who=x.assignee?nameOf(x.assignee):'все менеджеры';const late=x.due&&x.due<t&&x.status!=='done';
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:8px"><div class="section-h"><h2 style="font-size:16px">${esc(x.title)}</h2><span class="spacer"></span>${x.status==='done'?'<span class="pill good">готово</span>':late?'<span class="pill bad">просрочено</span>':''}</div>
+     <div class="muted small">👤 ${esc(who)}${x.due?` · до ${esc(fmtDay(x.due))}`:''}${x.note?` · ${esc(x.note)}`:''}</div>
+     ${tg?`<div class="bar"><i style="width:${Math.min(100,pr/tg*100)}%;background:${pr>=tg?'var(--good)':'var(--accent)'}"></i></div><div class="small num">${pr} из ${tg}</div>`:''}
+     <div class="btns">${x.status!=='done'?`${tg?`<button class="btn" data-act="taskInc" data-id="${esc(x.id)}" data-n="1">+1</button><button class="btn" data-act="taskInc" data-id="${esc(x.id)}" data-n="5">+5</button>`:''}<button class="btn good" data-act="taskDone" data-id="${esc(x.id)}">Выполнено ✓</button>`:(adm?`<button class="btn sm" data-act="taskReopen" data-id="${esc(x.id)}">Вернуть в работу</button>`:'')}${adm?`<button class="btn sm danger" data-act="taskDel" data-id="${esc(x.id)}">Удалить</button>`:''}</div></div>`};
+  return `<div class="section-h"><h2>Задачи</h2><span class="spacer"></span>${adm?`<button class="btn sm primary" data-act="newTask">${icon('plus')}Задача</button>`:''}</div>
+  <div class="muted small">${adm?'Ставьте задачи менеджерам на свободное время — они увидят их в этой вкладке.':'Свободны от чатов? Берите задачи отсюда и отмечайте, что сделано.'}</div>
+  ${open.length?open.map(card).join(''):'<div class="panel empty">Открытых задач нет.</div>'}
+  ${done.length?`<div class="section-h"><h2>Выполненные</h2></div>${done.map(card).join('')}`:''}`};
 VIEW.orders=()=>{
   const f=S.f.orders,q=(S.f.ordersQ||'').toLowerCase().trim();
   const active=o=>!['delivered','cancelled'].includes(o.stage);
@@ -2552,6 +2570,14 @@ SHEET.day=k=>{const d=S.days[k]||{};const live=dayStats(k);
    <div class="field"><label for="df-oth">Прочее (Kaspi-маркетинг), ₸</label><input class="inp num" id="df-oth" name="other" inputmode="numeric" value="${esc(d.other??'')}"></div></div>
    <button class="btn primary" type="submit">Сохранить день</button></form>`};
 
+SHEET.task=()=>{const mgrs=S.team.filter(m=>m.role==='manager'&&m.active!==false);
+  return `${head('Новая задача','Появится у менеджеров во вкладке «Задачи»')}<form class="form" data-form="task">
+   <div class="field"><label for="tk-t">Что сделать</label><input class="inp" id="tk-t" name="title" required autofocus placeholder="Нафармить отзывы на Kaspi" autocomplete="off"></div>
+   <div class="grid2"><div class="field"><label for="tk-n">Сколько штук (если считается)</label><input class="inp num" id="tk-n" name="target" inputmode="numeric" placeholder="10"></div>
+   <div class="field"><label for="tk-d">Срок</label><input class="inp" type="date" id="tk-d" name="due"></div></div>
+   <div class="field"><label for="tk-a">Кому</label><select class="inp" id="tk-a" name="assignee"><option value="">Всем менеджерам</option>${mgrs.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></div>
+   <div class="field"><label for="tk-c">Комментарий</label><input class="inp" id="tk-c" name="note" placeholder="Как делать, ссылка…" autocomplete="off"></div>
+   <button class="btn primary" type="submit">Поставить задачу</button></form>`};
 SHEET.spend=id=>{const e=id?S.expenses.find(x=>x.id===id):{acct:S.f.lastAcct||'cash'};if(id&&!e)return null;
   const hist=[...new Set(S.expenses.filter(x=>x.what).map(x=>x.what))].slice(0,30);
   return `${head(id?'Списание':'Новое списание')}<form class="form" data-form="spend" data-id="${esc(id||'')}">
@@ -2985,6 +3011,13 @@ ACT.editDay=d=>openSheet('day',d.k);
 ACT.newExp=()=>{S.f.expPre=null;openSheet('exp',null)};
 ACT.payOut=d=>{S.f.expPre={memberId:d.m};openSheet('exp',null)};
 ACT.auditDone=async()=>{const k=todayKey();try{await doc('config/main').set({auditDone:{[k]:true}},{merge:true});S.config.auditDone={...(S.config.auditDone||{}),[k]:true};toast('Учёт отмечен');paint()}catch(e){toast(errText(e))}};
+ACT.newTask=()=>openSheet('task',null);
+const taskRef=id=>doc('goals/'+id);
+ACT.taskInc=async d=>{const x=tasksAll().find(y=>y.id===d.id);if(!x)return;const n=(+x.progress||0)+(+d.n||1);const tg=+x.target||0;const patch={progress:n};if(tg&&n>=tg){patch.status='done';patch.doneAt=Date.now();patch.doneBy=whoId()}
+  if(await upd(taskRef(d.id),patch))toast(patch.status==='done'?'Задача выполнена 🎉':'Записано: '+n+(tg?' из '+tg:''))};
+ACT.taskDone=async d=>{if(await upd(taskRef(d.id),{status:'done',doneAt:Date.now(),doneBy:whoId()}))toast('Выполнено ✓')};
+ACT.taskReopen=async d=>{if(await upd(taskRef(d.id),{status:'open',doneAt:null,doneBy:null}))toast('Задача снова в работе')};
+ACT.taskDel=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await taskRef(d.id).delete()}catch(e){toast(errText(e))}};
 ACT.newSpend=()=>openSheet('spend',null);
 ACT.editSpend=d=>openSheet('spend',d.id);
 ACT.acctEdit=d=>openSheet('acct',d.id);
@@ -3142,6 +3175,9 @@ async function sysChat(text){try{await col('chat').add({at:Date.now(),sys:true,t
 
 /* ---------- forms ---------- */
 const FORM={};
+FORM.task=async fd=>{if(!S.isAdmin||S.viewAs)return;const title=(fd.get('title')||'').trim();if(!title)return toast('Напишите задачу');
+  const data={kind:'task',title,target:num(fd.get('target'))||0,progress:0,assignee:fd.get('assignee')||'',due:fd.get('due')||'',note:(fd.get('note')||'').trim(),status:'open',createdAt:Date.now(),createdBy:whoId()};
+  if(await put(doc('goals/task_'+Date.now()),data)){closeSheet();toast('Задача поставлена')}};
 FORM.spend=async(fd,f)=>{const id=f.dataset.id;const amt=num(fd.get('amount'))||0;if(!amt)return toast('Укажите сумму');const what=(fd.get('what')||'').trim();if(!what)return toast('Напишите, на что');
   const acct=fd.get('acct')||'cash';const bal={...accBal()};
   if(id){const o=S.expenses.find(x=>x.id===id);if(o&&o.acct)bal[o.acct]=(+bal[o.acct]||0)+(+o.amount||0)}
