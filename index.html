@@ -1805,6 +1805,8 @@ const teamSales=k=>{const f=S.plan[k]?.fact;const n=portalSales(k).length;return
 function worked(mid,k){const wd=(new Date(k+'T12:00:00Z').getUTCDay()+6)%7;if((S.schedule[mid]||[])[wd])return true;
   return portalSales(k).some(o=>soldBy(o)===mid)||S.notes.some(n=>n.createdBy===mid&&dayKey(n.createdAt||0)===k)}
 const payStart=()=>S.config.payStart||'2026-11-16';
+/* Фиксированный баланс на дату (начислено 448 000 за 16.11–07.12 без 26.11, выдано 300 000 + 300 000 аванс) */
+const PAY_OPEN=[{re:/^(ая|айя|аия)(\s|$)/i,asOf:'2026-12-07',amount:-152000,note:'начислено 448 000 − выдано 600 000, аванс'}];
 function payDay(mid,k){const L=(S.paylog[mid]||{})[k]||{};const team=teamSales(k),plan=planOf(k);let w=L.w!=null?!!L.w:worked(mid,k);if(k<payStart())w=false;const mine=w?team:0;
   const met=plan>0&&team>=plan;const base=w?(met?PAY_PLAN:baseOf(k)):0;return{k,team,plan,mine,w,met,base,extra:mine*PAY_SALE,total:base+mine*PAY_SALE}}
 
@@ -1877,12 +1879,21 @@ VIEW.pay=()=>{
   const best=days.slice().sort((a,b)=>b.mine-a.mine)[0];
   const board=mgrs.map(m=>({m,today:portalSales(t).filter(o=>soldBy(o)===m.id).length,month:past.reduce((a,k)=>a+portalSales(k).filter(o=>soldBy(o)===m.id).length,0)})).sort((a,b)=>b.month-a.month||b.today-a.today);
   const medal=i=>['🥇','🥈','🥉'][i]||'';
-  const balCard=(()=>{if(!adm)return '';const allKeys=keysBetween(payStart(),t);const earned=allKeys.reduce((a,k)=>a+payDay(mid,k).total,0);
-    const paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>=payStart()).reduce((a,e)=>a+(+e.amount||0),0);
-    const prev=earned-month;
-    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>К выплате сейчас</h2><span class="spacer"></span><button class="btn sm" data-act="payOut" data-m="${esc(mid)}">${icon('plus')}Записать выдачу</button></div>
-     <div class="total-v num">${money(earned-paid)}</div>
-     <div class="muted small">Заработано с ${fmtDay(payStart())}: ${money(earned)} (прошлые периоды ${money(prev)} + этот ${money(month)}) · выдано (расходы «Зарплата»/«Бонус»): ${money(paid)}</div></div>`})();
+  const balCard=(()=>{const open=PAY_OPEN.find(o=>o.re.test(String(mm.name||'').trim()));
+    let earned,paid,line;
+    if(open){const ks=keysBetween(open.asOf,t).slice(1);earned=ks.reduce((a,k)=>a+payDay(mid,k).total,0);
+      paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>open.asOf).reduce((a,e)=>a+(+e.amount||0),0);
+      earned+=open.amount;
+      line=`Баланс на ${fmtDay(open.asOf)}: ${money(open.amount)} (${open.note}) · заработано после: ${money(earned-open.amount)} · выдано после: ${money(paid)}`}
+    else{const allKeys=keysBetween(payStart(),t);earned=allKeys.reduce((a,k)=>a+payDay(mid,k).total,0);
+      paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>=payStart()).reduce((a,e)=>a+(+e.amount||0),0);
+      const prev=earned-month;
+      line=`Заработано с ${fmtDay(payStart())}: ${money(earned)} (прошлые периоды ${money(prev)} + этот ${money(month)}) · выдано (расходы «Зарплата»/«Бонус»): ${money(paid)}`}
+    const bal=earned-paid;
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>К выплате сейчас</h2><span class="spacer"></span>${adm?`<button class="btn sm" data-act="payOut" data-m="${esc(mid)}">${icon('plus')}Записать выдачу</button>`:''}</div>
+     <div class="total-v num"${bal<0?' style="color:var(--bad,#e5484d)"':''}>${money(bal)}</div>
+     ${bal<0?'<div class="muted small">Минус — выдан аванс: он гасится новыми заработанными днями.</div>':''}
+     <div class="muted small">${line}</div></div>`})();
   return `<div class="section-h"><h2 style="font-size:20px;font-family:var(--f-display)">${adm?'Зарплата менеджеров':'Моя зарплата'}</h2><span class="spacer"></span>
    ${pick?`${!adm?'<span class="muted small">просмотр как:</span>':''}<div class="chips">${mgrs.map(m=>`<button class="chip" data-act="payWho" data-v="${esc(m.id)}" aria-pressed="${m.id===mid}">${esc(m.name)}</button>`).join('')}</div>`:''}</div>
   <div class="desk2"><div>
