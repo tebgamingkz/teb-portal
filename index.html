@@ -1805,8 +1805,8 @@ const teamSales=k=>{const f=S.plan[k]?.fact;const n=portalSales(k).length;return
 function worked(mid,k){const wd=(new Date(k+'T12:00:00Z').getUTCDay()+6)%7;if((S.schedule[mid]||[])[wd])return true;
   return portalSales(k).some(o=>soldBy(o)===mid)||S.notes.some(n=>n.createdBy===mid&&dayKey(n.createdAt||0)===k)}
 const payStart=()=>S.config.payStart||'2026-11-16';
-/* Фиксированный баланс на дату (начислено 448 000 за 16.11–07.12 без 26.11, выдано 300 000 + 300 000 аванс) */
-const PAY_OPEN=[{re:/^(ая|айя|аия)(\s|$)/i,asOf:'2026-12-07',amount:-152000,note:'начислено 448 000 − выдано 600 000, аванс'}];
+/* Фиксированный баланс на дату (начислено 450 000 за 16.11–07.12 без 26.11, выдано 300 000) */
+const PAY_OPEN=[{re:/^(ая|айя|аия)(\s|$)/i,asOf:'2026-12-07',amount:150000,note:'начислено 450 000 − выдано 300 000'}];
 function payDay(mid,k){const L=(S.paylog[mid]||{})[k]||{};const team=teamSales(k),plan=planOf(k);let w=L.w!=null?!!L.w:worked(mid,k);if(k<payStart())w=false;const mine=w?team:0;
   const met=plan>0&&team>=plan;const base=w?(met?PAY_PLAN:baseOf(k)):0;return{k,team,plan,mine,w,met,base,extra:mine*PAY_SALE,total:base+mine*PAY_SALE}}
 
