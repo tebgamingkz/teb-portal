@@ -314,7 +314,7 @@ html,body{overflow-x:clip}
 <!-- Meta Pixel (набор данных «TEB Портал») -->
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent',{content_name:'Бегамот',currency:'KZT',value:(Date.now()>=Date.UTC(2026,11,8,19,0,0)?725000:685000)});
+fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent',{content_name:'Бегамот',currency:'KZT',value:(Date.now()>=Date.UTC(2026,11,9,19,0,0)?725000:685000)});
 </script>
 </head>
 <body>
@@ -542,7 +542,7 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
 <script>
 /* ===== НАСТРОЙКИ (менять здесь) ===== */
 var PHONE='77066282847';           // номер WhatsApp для заказов
-var NEWP=Date.now()>=Date.UTC(2026,11,8,19,0,0),P_CASH=NEWP?725000:685000,P_KASPI=NEWP?852000:809000;
+var NEWP=Date.now()>=Date.UTC(2026,11,9,19,0,0),P_CASH=NEWP?725000:685000,P_KASPI=NEWP?852000:809000;
 var KASPI_K=P_KASPI/P_CASH;         // наценка рассрочки Kaspi к цене наличными
 var PHOTOS={white:'white-2.webp', black:'black-2.webp'};  // фото корпусов по цвету (файлы рядом)
 var VIDEOS={                       // видео корпусов: положи mp4 рядом и впиши имя файла
@@ -682,7 +682,7 @@ var INST_FROM=new Date('2026-11-26T00:00:00+05:00'),INST_TO=new Date('2026-12-02
 document.addEventListener('click',function(e){var a=e.target.closest('[data-wa],[data-wa-plain],#kaspi');if(!a||!window.fbq)return;
   if(a.id==='kaspi')fbq('trackCustom','KaspiClick');else fbq('track',a.hasAttribute('data-wa')?'Lead':'Contact',{content_name:'Бегамот',currency:'KZT',value:total(),source:SRC})});
 
-/* цены с 09.12 (00:00 Алматы): подменяем статичные тексты */
+/* цены с 10.12 (00:00 Алматы): подменяем статичные тексты */
 (function(){if(!NEWP)return;var re1=/685[\s\u00a0\u202f]000/g,re2=/809[\s\u00a0\u202f]000/g,re3=/33[\s\u00a0\u202f]710/g,
 a=nf(P_CASH),b=nf(P_KASPI),c=nf(Math.round(P_KASPI/24/10)*10);
 var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,L=[];while(n=w.nextNode())L.push(n);
