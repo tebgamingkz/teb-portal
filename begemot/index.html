@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Бегамот — игровой компьютер под ключ | TEB GAMING</title>
-<meta name="description" content="Игровой ПК Ryzen 5 7500F + RTX 5060, монитор Lenovo Legion 320 Гц и периферия. Собери свой комплект, выбери цвет и отправь заказ в WhatsApp. Рассрочка Kaspi 0-0-24.">
+<meta name="description" content="Игровой ПК Ryzen 5 7500F + RTX 5060, монитор Lenovo Legion 320 Гц и периферия. Собери свой комплект, выбери цвет и отправь заказ в WhatsApp. Рассрочка Kaspi.">
 <meta property="og:title" content="Бегамот — игровой компьютер под ключ">
-<meta property="og:description" content="Собери свой комплект за минуту: видеокарта, память, цвет корпуса. 685 000 ₸ или рассрочка Kaspi.">
+<meta property="og:description" content="Собери свой комплект за минуту: видеокарта, память, цвет корпуса. рассрочка Kaspi, оплата после проверки.">
 <meta property="og:image" content="logo.png">
 <meta name="theme-color" content="#16151f">
 <link rel="icon" href="logo.png">
@@ -154,7 +154,7 @@ footer b{color:var(--fg)}
 <!-- Meta Pixel (набор данных «TEB Портал») -->
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent',{content_name:'Бегамот',currency:'KZT',value:685000});
+fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent',{content_name:'Бегамот',currency:'KZT',value:(Date.now()>=Date.UTC(2026,11,8,19,0,0)?725000:685000)});
 </script>
 </head>
 <body>
@@ -242,11 +242,11 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
   <section id="order">
     <div class="sum">
       <div class="row"><span class="l">Наличные, перевод, Kaspi удалённо</span><span class="big" id="sumCash">685 000 ₸</span></div>
-      <div class="row" style="margin-top:10px"><span class="l">Рассрочка Kaspi 0-0-24</span><span class="big" id="sumKaspi" style="font-size:22px">809 000 ₸</span></div>
+      <div class="row" style="margin-top:10px"><span class="l">Рассрочка Kaspi</span><span class="big" id="sumKaspi" style="font-size:22px">809 000 ₸</span></div>
       <div class="row" style="margin-top:2px"><span class="l" style="text-transform:none;letter-spacing:0;font-weight:600">0 ₸ сейчас · 24 месяца</span><span class="mo" id="sumMo">≈ 33 710 ₸/мес</span></div>
       <div class="mini">
         <div><label for="city">Город</label><select id="city"><option>Алматы</option><option>Астана</option><option>Шымкент</option><option>Караганда</option><option>Другой город</option></select></div>
-        <div><label for="pay">Оплата</label><select id="pay"><option value="kaspi">Рассрочка Kaspi 0-0-24</option><option value="cash">Без рассрочки</option></select></div>
+        <div><label for="pay">Оплата</label><select id="pay"><option value="kaspi">Рассрочка Kaspi</option><option value="cash">Без рассрочки</option></select></div>
       </div>
       <div id="giftBox" hidden>
         <div class="gift"><label><input type="radio" name="gift" value="Wi-Fi адаптер" checked>🎁 Wi-Fi адаптер</label><label><input type="radio" name="gift" value="кабель для интернета">🎁 Кабель LAN</label></div>
@@ -301,20 +301,21 @@ fbq('init','2181891612363395');fbq('track','PageView');fbq('track','ViewContent'
 </div>
 
 <div class="sticky"><div class="w">
-  <div class="p"><b id="stCash">685 000 ₸</b><small id="stMo">Kaspi 0-0-24: 809 000 ₸</small></div>
+  <div class="p"><b id="stCash">685 000 ₸</b><small id="stMo">Kaspi: 809 000 ₸</small></div>
   <a class="btn wa" data-wa href="#"><svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Z"/></svg>Заказать</a>
 </div></div>
 
 <script>
 /* ===== НАСТРОЙКИ (менять здесь) ===== */
 var PHONE='77066282847';           // номер WhatsApp для заказов
-var KASPI_K=809000/685000;         // наценка рассрочки Kaspi к цене наличными
+var NEWP=Date.now()>=Date.UTC(2026,11,8,19,0,0),P_CASH=NEWP?725000:685000,P_KASPI=NEWP?852000:809000;
+var KASPI_K=P_KASPI/P_CASH;         // наценка рассрочки Kaspi к цене наличными
 var PHOTOS={white:'white-2.webp', black:'black-2.webp'};  // фото корпусов по цвету (файлы рядом)
 var VIDEOS={                       // видео корпусов: положи mp4 рядом и впиши имя файла
   black:'', white:''               // например black:'video-black.mp4'
 };
 var KITS=[
-  {id:'setup',name:'Бегамот SETUP',d:'ПК + монитор + периферия',price:685000,mon:true,peri:true},
+  {id:'setup',name:'Бегамот SETUP',d:'ПК + монитор + периферия',price:P_CASH,mon:true,peri:true},
   {id:'pcmon',name:'ПК + монитор',d:'без клавиатуры, мыши, наушников',price:655000,mon:true,peri:false},
   {id:'pc',name:'Только ПК',d:'системный блок',price:565000,mon:false,peri:false}
 ];
@@ -407,13 +408,13 @@ function waText(plain){if(plain)return 'Здравствуйте! У меня в
     GROUPS.forEach(function(g){if(!vis(g))return;var o=opt(g,S[g.id]);var std=S[g.id]===(g.id==='gpu'?'5060':g.opts[0].id);
       if(!std||g.id==='color')L.push('• '+g.t+': '+o.n+(o.p?' ('+(o.p>0?'+':'−')+nf(Math.abs(o.p))+' ₸)':''))});}
   if(isStd())L.push('• Цвет корпуса: '+(S.color==='white'?'белый':'чёрный'));
-  L.push('','💰 Итого: '+nf(t)+' ₸ наличными'+(pay==='kaspi'?' / рассрочка Kaspi 0-0-24 '+(isStd()?'':'≈ ')+nf(Math.round(t*KASPI_K/1000)*1000)+' ₸ (≈ '+nf(Math.round(Math.round(t*KASPI_K/1000)*1000/24/10)*10)+' ₸/мес)':''));
+  L.push('','💰 Итого: '+nf(t)+' ₸ наличными'+(pay==='kaspi'?' / рассрочка Kaspi '+(isStd()?'':'≈ ')+nf(Math.round(t*KASPI_K/1000)*1000)+' ₸ (≈ '+nf(Math.round(Math.round(t*KASPI_K/1000)*1000/24/10)*10)+' ₸/мес)':''));
   if(giftOn())L.push('🎁 Подарок: '+(document.querySelector('input[name=gift]:checked')||{}).value+' (заказ за 10 минут)');
-  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi 0-0-24':'без рассрочки (наличные / перевод / Kaspi удалённо)'));
+  L.push('🏙 Город: '+city,'💳 Оплата: '+(pay==='kaspi'?'рассрочка Kaspi':'без рассрочки (наличные / перевод / Kaspi удалённо)'));
   return L.join('\n')}
 function renderTotals(){var t=total(),kp=Math.round(t*KASPI_K/1000)*1000,mo=Math.round(kp/24/10)*10,ap=isStd()?'':'≈ ';
   document.getElementById('sumCash').textContent=nf(t)+' ₸';document.getElementById('sumKaspi').textContent=ap+nf(kp)+' ₸';document.getElementById('sumMo').textContent='≈ '+nf(mo)+' ₸/мес';
-  document.getElementById('stCash').textContent=nf(t)+' ₸';document.getElementById('stMo').textContent='Kaspi 0-0-24: '+ap+nf(kp)+' ₸';
+  document.getElementById('stCash').textContent=nf(t)+' ₸';document.getElementById('stMo').textContent='Kaspi: '+ap+nf(kp)+' ₸';
   document.getElementById('kaspi').hidden=!isStd();
   var h='https://wa.me/'+PHONE+'?text='+encodeURIComponent(waText());
   document.querySelectorAll('[data-wa]').forEach(function(a){a.href=h;a.target='_blank';a.rel='noopener'});
@@ -446,6 +447,12 @@ var INST_FROM=new Date('2026-11-26T00:00:00+05:00'),INST_TO=new Date('2026-12-02
 /* пиксель: нажатие «Заказать» = заявка */
 document.addEventListener('click',function(e){var a=e.target.closest('[data-wa],[data-wa-plain],#kaspi');if(!a||!window.fbq)return;
   if(a.id==='kaspi')fbq('trackCustom','KaspiClick');else fbq('track',a.hasAttribute('data-wa')?'Lead':'Contact',{content_name:'Бегамот',currency:'KZT',value:total(),source:SRC})});
+
+/* цены с 09.12 (00:00 Алматы): подменяем статичные тексты */
+(function(){if(!NEWP)return;var re1=/685[\s\u00a0\u202f]000/g,re2=/809[\s\u00a0\u202f]000/g,re3=/33[\s\u00a0\u202f]710/g,
+a=nf(P_CASH),b=nf(P_KASPI),c=nf(Math.round(P_KASPI/24/10)*10);
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,L=[];while(n=w.nextNode())L.push(n);
+L.forEach(function(t){var v=t.nodeValue,x=v.replace(re1,a).replace(re2,b).replace(re3,c);if(x!==v)t.nodeValue=x})})();
 render();tick();
 </script>
 <script>(function(){var b=document.getElementById('editBtn'),c=document.getElementById('cfg');if(!b||!c)return;
