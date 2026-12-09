@@ -886,6 +886,23 @@ const BEG_BOM=[
  {name:'Thermaltake 650W 80+ Bronze',cat:'Блоки питания',key:['thermaltake'],all:['650']}];
 const PERI_RE=/монитор|клавиатур|мыш|наушник|ковр|адаптер|wi-?fi|кабель|кронштейн|периферия/i;
 const isComp=st=>!PERI_RE.test(((st&&st.cat)||'')+' '+((st&&st.name)||''));
+/* 8 обязательных комплектующих ПК: при заготовке/заказе должны списаться все */
+const PARTS=[['материнская плата',/материн/i],['ОЗУ',/памят|озу|ddr/i],['видеокарта',/видеокарт/i],['процессор',/процессор/i],['кулер',/охлажд|кулер|сжо/i],['блок питания',/блок.?питан/i],['корпус',/корпус/i],['SSD',/накопител|ssd|m\.2/i]];
+const partOf=st=>{const t=((st&&st.cat)||'')+' '+((st&&st.name)||'');const p=PARTS.find(x=>x[1].test(t));return p?p[0]:null};
+const kitGaps=k=>{const have=new Set(((k&&k.items)||[]).map(it=>partOf(S.stock.find(x=>x.id===it.sku))).filter(Boolean));return PARTS.map(p=>p[0]).filter(n=>!have.has(n))};
+/* списание состава комплекта: mode all|comp|peri; корпус добираем по выбранной модели; возвращает, чего не хватило в составе */
+async function deductKit(k,mode,caseModel,label){
+  const done=new Set();
+  for(const it of ((k&&k.items)||[])){const st=S.stock.find(x=>x.id===it.sku);if(!st)continue;
+    if((mode==='comp'&&!isComp(st))||(mode==='peri'&&isComp(st)))continue;
+    await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)});const p=partOf(st);if(p)done.add(p)}
+  if(mode==='peri')return[];
+  const inKit=((k&&k.items)||[]).some(it=>partOf(S.stock.find(x=>x.id===it.sku))==='корпус');
+  if(!inKit&&caseModel){const cm=String(caseModel).toLowerCase();const st=S.stock.find(x=>partOf(x)==='корпус'&&String(x.name||'').toLowerCase().includes(cm));
+    if(st){await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-1});done.add('корпус')}}
+  const miss=kitGaps(k).filter(n=>!done.has(n));
+  if(miss.length){toast('⚠️ Не списано: '+miss.join(', '));try{sysChat(`⚠️ ${label||'Списание'}: не списано со склада — ${miss.join(', ')}. Добавьте в состав комплекта «${(k&&k.name)||''}»`)}catch(e){}}
+  return miss}
 const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':6,'2026-12-07':6,'2026-12-08':6,'2026-12-09':8,'2026-12-10':8,'2026-12-11':8,'2026-12-12':12,'2026-12-13':12,'2026-12-14':12,'2026-12-15':12,'2026-12-16':12,'2026-12-17':12,'2026-12-18':12,'2026-12-19':12,'2026-12-20':12,'2026-12-21':12,'2026-12-22':12,'2026-12-23':12,'2026-12-24':12,'2026-12-25':20,'2026-12-26':20,'2026-12-27':20,'2026-12-28':20,'2026-12-29':20,'2026-12-30':20,'2026-12-31':20,'2027-01-01':6};
 let planBusy=false;
 async function seedDecPlan(){if(planBusy||!S.isAdmin||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan3')==='1')return}catch(e){}
@@ -2552,6 +2569,7 @@ SHEET.kit=id=>{const k=id?S.kits.find(x=>x.id===id):{items:[]};if(id&&!k)return 
    </div>
    <div class="field"><label for="kf-sp">Характеристики (каждая строка — «Название: значение»)</label><textarea class="inp" id="kf-sp" name="specs" rows="10" style="min-height:200px">${esc((k.specs||[]).map(([a,b])=>a+': '+b).join('\n'))}</textarea></div>
    <div class="eyebrow">Состав для списания со склада</div>
+   ${(()=>{const g=kitGaps({items});return g.length?`<div class="panel" style="padding:10px;border-color:var(--danger,#e5484d)">⚠️ Не хватает для списания: <b>${esc(g.join(', '))}</b>. Отметьте их ниже.</div>`:''})()}
    <div class="list">${S.stock.map(s=>{const it=items.find(i=>i.sku===s.id);return `<label class="row" style="cursor:pointer"><input type="checkbox" name="sku" value="${esc(s.id)}" ${it?'checked':''}><div class="main"><div class="t1">${esc(s.name)}</div><div class="t2">${esc(s.cat||'')}</div></div><input class="inp num" style="width:70px;min-height:36px" name="q_${esc(s.id)}" inputmode="numeric" value="${it?it.qty:1}" aria-label="Количество"></label>`}).join('')||'<div class="empty">Сначала добавьте позиции на склад.</div>'}</div>
    <div class="btns"><button class="btn primary" type="submit" style="flex:1">Сохранить</button>${id?`<button class="btn danger" type="button" data-act="delKit" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`};
 
@@ -3124,7 +3142,7 @@ ACT.doAssign=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(!ca
   if(await upd(doc('orders/'+o.id),{builderId:d.b,...(WORK_ST.includes(o.stage)?{}:{builtBy:d.b}),stageAt:o.stage==='queue'?Date.now():(o.stageAt||Date.now()),history:hist(o,t)})){sysChat(from?`№${o.num}: ${nameOf(from)} → ${nameOf(d.b)}`:`№${o.num} → ${nameOf(d.b)}`);closeSheet();toast(from?'Переназначено: '+nameOf(d.b):'Назначено: '+nameOf(d.b))}};
 ACT.startBuild=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;
   let deducted=!!o.stockDeducted;const k=kitOf(o.kitId);
-  if(k&&!deducted&&(k.items||[]).length){for(const it of k.items){const s=S.stock.find(x=>x.id===it.sku);if(s)await upd(doc('stock/'+s.id),{qty:(+s.qty||0)-(+it.qty||1)})}deducted=true}
+  if(k&&!deducted){await deductKit(k,'all',o.caseModel,'№'+o.num);deducted=true}
   if(await upd(doc('orders/'+o.id),{stage:'assembly',stageAt:Date.now(),builderId:o.builderId||whoId(),stockDeducted:deducted,history:hist(o,'Начал сборку'+(deducted&&!o.stockDeducted?' · склад списан':''))}))toast(deducted&&!o.stockDeducted?'Сборка начата, склад списан':'Сборка начата')};
 ACT.toSetup=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;await upd(doc('orders/'+o.id),{stage:'setup',stageAt:Date.now(),history:hist(o,'Собрал, начал настройку')})};
 ACT.setupT=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const s={...(o.setup||{})};s[d.k]=!s[d.k];await upd(doc('orders/'+o.id),{setup:s})};
@@ -3137,7 +3155,7 @@ ACT.chkAll=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const P=
   const v={};if(!all)P.items.forEach(([k])=>v[k]=true);o[d.f]=v;schedulePaint();await upd(doc('orders/'+o.id),{[d.f]:v})};
 ACT.quickDone=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(S.f.qd!==o.id){S.f.qd=o.id;clearTimeout(ACT._qdT);ACT._qdT=setTimeout(()=>{S.f.qd=null;schedulePaint()},5000);return schedulePaint()}
   S.f.qd=null;if(o.stage==='queue'&&!o.builderId)return toast('Сначала назначьте сборщика');
-  const k=kitOf(o.kitId);if(k&&!o.stockDeducted&&(k.items||[]).length){for(const it of k.items){const st=S.stock.find(x=>x.id===it.sku);if(st)await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}await upd(doc('orders/'+o.id),{stockDeducted:true});o.stockDeducted=true}
+  const k=kitOf(o.kitId);if(k&&!o.stockDeducted){await deductKit(k,'all',o.caseModel,'№'+o.num);await upd(doc('orders/'+o.id),{stockDeducted:true});o.stockDeducted=true}
   await ACT.packed(d)};
 ACT.bWho=d=>{S.f.bWho=d.v;paint()};
 ACT.incFault=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;if(await upd(doc('incidents/'+i.id),{fault:d.v||null}))toast(d.v&&d.v!=='none'?'Брак записан на '+nameOf(d.v):'Сохранено')};
@@ -3170,7 +3188,7 @@ ACT.pickBlank=d=>{S.f.pickB=null;openSheet('pickBlank',d.id)};
 ACT.selBlank=d=>{S.f.pickB=d.v;paintSheet()};
 ACT.useBlank=async d=>{const o=S.orders.find(x=>x.id===d.id),b=(S.blanks||[]).find(x=>x.id===d.b);if(!o||!b)return;if(b.status!=='ready')return toast('Эту заготовку уже взяли');
   const bid=b.builtBy||b.builderId||whoId();
-  {const kk=kitOf(o.kitId);if(kk&&!b.noDeduct){for(const it of (kk.items||[])){const st=S.stock.find(x=>x.id===it.sku);if(st&&!isComp(st))await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}}} /* со склада при заказе — периферия, комплектующие списаны при заготовке */
+  {const kk=kitOf(o.kitId);if(kk&&!b.noDeduct)await deductKit(kk,'peri')} /* со склада при заказе — периферия, комплектующие списаны при заготовке */
   if(!await upd(doc('stock/'+b.id),{status:'used',orderId:o.id,orderNum:o.num||'',usedAt:Date.now(),usedBy:whoId()}))return;
   o.builderId=bid;o.stockDeducted=true;
   if(await upd(doc('orders/'+o.id),{builderId:bid,stockDeducted:true,blankId:b.id,blankNum:blankName(b),history:hist(o,'Взята заготовка '+blankName(b)+' ('+nameOf(bid)+')')})){S.f.pickB=null;closeSheet();await ACT.packed({id:o.id})}};
@@ -3813,7 +3831,7 @@ FORM.courHand=async(fd,f)=>{const o=S.orders.find(x=>x.id===f.dataset.id);if(!o)
   if(await upd(doc('orders/'+o.id),{courier:{...(o.courier||{}),status:'handed',handedMethod:fd.get('method'),handedNote:(fd.get('note')||'').trim(),handedAt:Date.now()},history:hist(o,'Деньги сданы: '+fd.get('method'))})){closeSheet();toast('Деньги переданы')}};
 async function saveCost(key,v){if(!S.isAdmin)return true;return put(doc('costs/'+key),{cost:v,at:Date.now()})}
 FORM.blank=async fd=>{const k=kitOf(fd.get('kitId'));const n=nextBlankN();const me=whoId();
-  const noDed=!!fd.get('noDeduct');let deducted=false;if(!noDed&&k&&(k.items||[]).length){for(const it of k.items){const st=S.stock.find(x=>x.id===it.sku);if(st&&isComp(st))await upd(doc('stock/'+st.id),{qty:(+st.qty||0)-(+it.qty||1)})}deducted=true}
+  const noDed=!!fd.get('noDeduct');let deducted=false;if(!noDed&&k){await deductKit(k,'comp',fd.get('color'),'Заготовка З-'+n);deducted=true}
   const ok=await put(col('stock').doc(),{kind:'blank',n,kitId:k?.id||null,product:k?.name||'',caseModel:fd.get('color')||'',upgrades:fd.getAll('up'),note:String(fd.get('note')||'').trim(),status:'building',builderId:me,createdAt:Date.now(),stockDeducted:deducted,noDeduct:noDed});
   if(ok){closeSheet();toast('Заготовка З-'+n+' создана'+(deducted?', склад списан':noDed?', без списания':''));sysChat(`🧩 ${nameOf(me)} собирает заготовку З-${n} (${k?.name||''})`)}};
 FORM.stock=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||'').trim(),cat:(fd.get('cat')||'').trim(),qty:num(fd.get('qty'))||0,min:num(fd.get('min'))||0};
