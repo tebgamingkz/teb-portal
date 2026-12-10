@@ -852,6 +852,26 @@ const DATA_PATCHES=[
     ['dn-mon-60',{group:'Монитор',name:'Без монитора',order:1.06,price:-60000,priceInst:null,requires:'Монитор',kits:mon60},-60000]];
    for(const [id,d,c] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d)||!await put(doc('costs/up_'+id),{cost:c,at:Date.now()}))return false}
    if(S.upgrades.some(u=>u.id==='dn-noperi')){if(!await upd(doc('upgrades/dn-noperi'),{price:-28000})||!await put(doc('costs/up_dn-noperi'),{cost:-28000,at:Date.now()}))return false}
+   return true}},
+ {id:'site-prices-2026-12-10',label:'цены комплектов — как на сайте tebgaming.kz (нал и рассрочка)',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const nm=k=>(String(k.name||'')+' '+String(k.family||'')).toLowerCase();
+   const P=[[/халк|hulk|halk/,500000,588000],[/канагат/,530000,624000],[/газел/,605000,712000],[/жана|jana/,610000,718000],[/арена|arena/,615000,724000],[/испани|espan/,633000,745000],[/hyper\s*x|хайпер/,674000,793000],[/халык|halyq|halyk/,760000,895000],[/базару/,690000,812000],[/капкар|qapqar|kapkar/,760000,895000],[/боево|boevoy/,805000,947000],[/фури|furia/,880000,1036000],[/вип|vip/,939000,1105000]];
+   const kits=S.kits.filter(k=>!k.custom&&!/бегамот|бегемот|begemot|begamot/.test(nm(k)));
+   for(const [re,cash,inst] of P){const m=kits.filter(k=>re.test(nm(k)));if(m.length!==1)continue;const k=m[0];
+     if(+k.price===cash&&+k.priceKaspi===inst)continue;if(!await upd(doc('kits/'+k.id),{price:cash,priceKaspi:inst}))return false}
+   return true}},
+ {id:'ram-ddr-2026-12-10',label:'доплата за ОЗУ 32 ГБ: DDR4 +45 000, DDR5 +135 000',run:async()=>{
+   if(!['kits','upgrades'].every(n=>S.loaded.has(n)))return false;
+   const kits=S.kits.filter(k=>!k.custom);
+   const ram=k=>String((k.specs||[]).find(r=>/^(озу|оператив)/i.test(r[0]))?.[1]||'');
+   const is16=k=>/(^|\D)16\s*(gb|гб)/i.test(ram(k));
+   const d4=kits.filter(k=>is16(k)&&/ddr\s?4/i.test(ram(k))).map(k=>k.id),d5=kits.filter(k=>is16(k)&&/ddr\s?5/i.test(ram(k))).map(k=>k.id);
+   const old=S.upgrades.filter(u=>!/^up-ram32-ddr[45]$/.test(u.id)&&/озу|оператив|ram/i.test((u.group||'')+' '+(u.name||''))&&/32/.test(u.name||'')&&(+u.price||0)>0);
+   const cov=[...d4,...d5];
+   for(const u of old){const rest=Array.isArray(u.kits)?u.kits.filter(i=>!cov.includes(i)):kits.map(k=>k.id).filter(i=>!cov.includes(i));if(!await upd(doc('upgrades/'+u.id),{kits:rest}))return false}
+   const W=[['up-ram32-ddr4',{group:'ОЗУ',name:'ОЗУ 32 ГБ (DDR4)',order:2.1,price:45000,priceInst:null,kits:d4}],['up-ram32-ddr5',{group:'ОЗУ',name:'ОЗУ 32 ГБ (DDR5)',order:2.2,price:135000,priceInst:null,kits:d5}]];
+   for(const [id,d] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d))return false}
    return true}}
 ];
 let patchBusy=false;
@@ -1234,6 +1254,12 @@ const ceil=n=>Math.ceil(n/100)*100;
 const FAMILIES=['Бегамот','Капкара','Испания','Кастом'];
 const familyKits=f=>kitsSorted().filter(k=>k.family===f);
 const sameUps=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const remUps=k=>{if(!k||k.custom)return null;const f=g=>S.upgrades.find(u=>u.group===g&&(+u.price||0)<0&&/^без /i.test(u.name||'')&&upFits(u,k));return{per:f('Периферия'),mon:f('Монитор')}};
+function modeHtml(k){const r=remUps(k);if(!r||!r.per||k.price==null||k.price==='')return '';
+  const sel=S.calc.ups||[];const hp=sel.includes(r.per.id),hm=!!(r.mon&&sel.includes(r.mon.id));const cur=hp&&hm?'pc':hp?'pcmon':'full';
+  const b=+k.price,pp=+r.per.price||0,pm=r.mon?+r.mon.price||0:0;
+  const M=[['full','Полный комплект',b],['pcmon','ПК + монитор',b+pp]];if(r.mon)M.push(['pc','Только ПК',b+pp+pm]);
+  return `<div class="seg vars" style="grid-template-columns:repeat(${M.length},minmax(0,1fr))">${M.map(([v,t,pr])=>`<button data-act="calcMode" data-m="${v}" aria-selected="${cur===v}"><span>${t}</span><small class="num">${mln(pr)}</small></button>`).join('')}</div>`}
 VIEW.calc=()=>{
   if(!kitOf(S.calc.kitId))S.calc.kitId=kitsSorted()[0]?.id||'';
   const k=kitOf(S.calc.kitId);const ks=kitsSorted();
@@ -1264,6 +1290,7 @@ VIEW.calc=()=>{
   <div class="step"><span class="step-n">1</span><h3>Комплект</h3></div>
   <div class="tiles four">${fams.map(ftile).join('')}</div>
   ${variants.length>1?`<div class="seg vars" style="grid-template-columns:repeat(${variants.length},minmax(0,1fr))">${variants.map(v=>`<button data-act="variant" data-k="${esc(v.id)}" aria-selected="${v.id===S.calc.kitId}"><span>${esc(v.variant||v.name)}</span><small class="num">${v.price!=null?mln(v.price):'нет цены'}</small></button>`).join('')}</div>`:''}
+  ${modeHtml(k)}
   <select class="inp" id="calcKit" data-calc="kit" aria-label="Другие комплекты с сайта"><option value="">Другие комплекты с сайта…</option>${ks.filter(x=>!x.family).map(x=>opt(x.id,x.name+(x.price!=null?' · '+mln(x.price):''),fam?'':S.calc.kitId)).join('')}</select>
 
   <div class="step"><span class="step-n">2</span><h3>Улучшения</h3>${ups.length?`<span class="spacer"></span><button class="btn sm" data-act="clearUps">Сбросить</button>`:''}</div>
@@ -3113,6 +3140,9 @@ ACT.noteDel=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textC
 ACT.noteOrder=d=>{const n=S.notes.find(x=>x.id===d.id);if(!n)return;openSheet('orderForm',{prefill:{phone:n.phone,client:n.name,note:n.text||'',noteId:n.id}})};
 ACT.family=d=>{const kk=familyKits(d.f);if(!kk.length)return;if(kitOf(S.calc.kitId)?.family!==d.f){S.calc.kitId=kk[0].id;S.calc.ups=[]}paint()};
 ACT.variant=d=>{S.calc.kitId=d.k;paint()};
+ACT.calcMode=d=>{const k=kitOf(S.calc.kitId),r=remUps(k);if(!r)return;const rm=[r.per?.id,r.mon?.id].filter(Boolean);
+  let ups=(S.calc.ups||[]).filter(i=>!rm.includes(i));if(d.m==='pcmon'&&r.per)ups.push(r.per.id);if(d.m==='pc'){if(r.per)ups.push(r.per.id);if(r.mon)ups.push(r.mon.id)}S.calc.ups=ups;paint()};
+
 ACT.payMore=()=>{S.calc.payMore=true;paint()};
 ACT.calcPay=d=>{S.calc.pay=d.v;paint()};
 ACT.clearUps=()=>{S.calc.ups=[];paint()};
