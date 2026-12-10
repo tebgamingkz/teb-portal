@@ -884,7 +884,19 @@ const DATA_PATCHES=[
    return true}},
  {id:'o1727-to-09-12-2026-12-10',label:'№1727 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1727'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
-   return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
+   return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}},
+ {id:'pc-only-prices-2026-12-10',label:'«Только ПК» Капкара и Испания: Капкара 700 000 / 824 000, Испания 560 000 / 659 000 (+45 000 за 32 ГБ DDR4, +40 000 за SSD 1 ТБ)',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
+   const sp=(k,r)=>String((k.specs||[]).find(x=>new RegExp('^'+r,'i').test(x[0]))?.[1]||'');
+   const B={'Капкара':700000,'Испания':560000};
+   for(const k of S.kits.filter(k=>!k.custom&&B[k.family]&&!has(k,'Монитор')&&!has(k,'Клавиатура'))){
+     let c=B[k.family];const ram=sp(k,'(озу|оператив)'),ssd=sp(k,'ssd');
+     if(/(^|\D)32\s*(gb|гб)/i.test(ram))c+=/ddr\s?5/i.test(ram)?135000:45000;
+     if(k.family==='Испания'&&/(1\s*(tb|тб)|1000|1024)/i.test(ssd))c+=40000;
+     const inst=Math.round(c/.85/1000)*1000;
+     if(+k.price===c&&+k.priceKaspi===inst)continue;if(!await upd(doc('kits/'+k.id),{price:c,priceKaspi:inst}))return false}
+   return true}}
 ];
 let patchBusy=false;
 async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDone))return;const todo=DATA_PATCHES.filter(p=>!S.patchesDone.includes(p.id));if(!todo.length)return;patchBusy=true;
