@@ -872,6 +872,15 @@ const DATA_PATCHES=[
    for(const u of old){const rest=Array.isArray(u.kits)?u.kits.filter(i=>!cov.includes(i)):kits.map(k=>k.id).filter(i=>!cov.includes(i));if(!await upd(doc('upgrades/'+u.id),{kits:rest}))return false}
    const W=[['up-ram32-ddr4',{group:'ОЗУ',name:'ОЗУ 32 ГБ (DDR4)',order:2.1,price:45000,priceInst:null,kits:d4}],['up-ram32-ddr5',{group:'ОЗУ',name:'ОЗУ 32 ГБ (DDR5)',order:2.2,price:135000,priceInst:null,kits:d5}]];
    for(const [id,d] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d))return false}
+   return true}},
+ {id:'ram-group-fix-2026-12-10',label:'ОЗУ 32 ГБ в калькуляторе: группа «Память», DDR4 +45 000 / DDR5 +135 000',run:async()=>{
+   if(!['kits','upgrades'].every(n=>S.loaded.has(n)))return false;
+   const kits=S.kits.filter(k=>!k.custom);
+   const ram=k=>String((k.specs||[]).find(r=>/^(озу|оператив|памят)/i.test(r[0]))?.[1]||'');
+   const ok=k=>!/32\s*(gb|гб)/i.test(ram(k));
+   const d4=kits.filter(k=>ok(k)&&/ddr\s?4/i.test(ram(k))).map(k=>k.id),d5=kits.filter(k=>ok(k)&&/ddr\s?5/i.test(ram(k))).map(k=>k.id);
+   const W=[['up-ram32-ddr4',{group:'Память',name:'ОЗУ DDR4 32 ГБ',order:2.1,price:45000,priceInst:null,kits:d4}],['up-ram32-ddr5',{group:'Память',name:'ОЗУ DDR5 32 ГБ',order:2.2,price:135000,priceInst:null,kits:d5}]];
+   for(const [id,d] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d))return false}
    return true}}
 ];
 let patchBusy=false;
@@ -1255,7 +1264,7 @@ const FAMILIES=['Бегамот','Капкара','Испания','Кастом
 const familyKits=f=>kitsSorted().filter(k=>k.family===f);
 const sameUps=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 const remUps=k=>{if(!k||k.custom)return null;const f=g=>S.upgrades.find(u=>u.group===g&&(+u.price||0)<0&&/^без /i.test(u.name||'')&&upFits(u,k));return{per:f('Периферия'),mon:f('Монитор')}};
-function modeHtml(k){const r=remUps(k);if(!r||!r.per||k.price==null||k.price==='')return '';
+function modeHtml(k){const r=remUps(k);if(!r||!r.per||k.price==null||k.price==='')return '';if(k.family&&familyKits(k.family).length>1)return '';
   const sel=S.calc.ups||[];const hp=sel.includes(r.per.id),hm=!!(r.mon&&sel.includes(r.mon.id));const cur=hp&&hm?'pc':hp?'pcmon':'full';
   const b=+k.price,pp=+r.per.price||0,pm=r.mon?+r.mon.price||0:0;
   const M=[['full','Полный комплект',b],['pcmon','ПК + монитор',b+pp]];if(r.mon)M.push(['pc','Только ПК',b+pp+pm]);
