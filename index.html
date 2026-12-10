@@ -896,7 +896,10 @@ const DATA_PATCHES=[
      if(k.family==='Испания'&&/(1\s*(tb|тб)|1000|1024)/i.test(ssd))c+=40000;
      const inst=Math.round(c/.85/1000)*1000;
      if(+k.price===c&&+k.priceKaspi===inst)continue;if(!await upd(doc('kits/'+k.id),{price:c,priceKaspi:inst}))return false}
-   return true}}
+   return true}},
+ {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
+   const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
+   return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
 ];
 let patchBusy=false;
 async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDone))return;const todo=DATA_PATCHES.filter(p=>!S.patchesDone.includes(p.id));if(!todo.length)return;patchBusy=true;
