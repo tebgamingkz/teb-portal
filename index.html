@@ -833,7 +833,26 @@ const DATA_PATCHES=[
   ['upgrades/up-5060ti16',{group:'Видеокарта',name:'RTX 5060 Ti 16 ГБ',order:3.5,price:200000,priceInst:null}],
   ['upgrades/up-5070',{group:'Видеокарта',name:'RTX 5070 12 ГБ',order:4,price:240000,priceInst:null}],
   ['upgrades/up-5070ti',{group:'Видеокарта',name:'RTX 5070 Ti 16 ГБ',order:4.5,price:500000,priceInst:null}],
-  ['upgrades/up-5080',{group:'Видеокарта',name:'RTX 5080 16 ГБ (ориентир, цену уточнять)',order:5,price:1000000,priceInst:null}]]}
+  ['upgrades/up-5080',{group:'Видеокарта',name:'RTX 5080 16 ГБ (ориентир, цену уточнять)',order:5,price:1000000,priceInst:null}]]},
+ {id:'costs-cuts-2026-12-10',label:'себестоимость комплектов и вычеты «без периферии / без монитора»',run:async()=>{
+   if(!['kits','upgrades','costs'].every(n=>S.loaded.has(n)))return false;
+   const nm=k=>(String(k.name||'')+' '+String(k.family||'')).toLowerCase();
+   const T=[[/арена|arena/,453000],[/боево|boevoy/,635000],[/кс\s?2|cs\s?2/,565000],[/испани|espan/,475000],[/халк|halk/,368000],[/жана|jana/,450000],[/капкар|qapqar|kapkar/,600000],[/шымкент|shymkent/,673000],[/вип|vip/,778000],[/базару/,515000],[/газел/,445000],[/канагат/,368000],[/фури|furia/,720000]];
+   const kits=S.kits.filter(k=>!k.custom);
+   for(const k of kits){const t=T.find(x=>x[0].test(nm(k)));if(!t)continue;const cur=costOf('kit_'+k.id);if(cur===t[1])continue;if(!await put(doc('costs/kit_'+k.id),{cost:t[1],at:Date.now()}))return false}
+   const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
+   const beg=k=>/бегамот|бегемот|begemot|begamot/.test(nm(k)),qap=k=>/капкар|qapqar|kapkar/.test(nm(k)),hyp=k=>/hyper\s*x|хайпер/.test(nm(k));
+   const noPer=kits.filter(k=>has(k,'Клавиатура')&&!beg(k)&&!qap(k)&&!hyp(k)).map(k=>k.id);
+   const mon60=kits.filter(k=>has(k,'Монитор')&&(beg(k)||qap(k)||/вип|vip/.test(nm(k))||/фури|furia/.test(nm(k)))).map(k=>k.id);
+   const mon45=kits.filter(k=>has(k,'Монитор')&&!mon60.includes(k.id)&&!hyp(k)&&!/кс\s?2|cs\s?2|шымкент|shymkent/.test(nm(k))).map(k=>k.id);
+   const strip=async(id,drop)=>{const u=S.upgrades.find(x=>x.id===id);if(!u||!Array.isArray(u.kits))return true;const f=u.kits.filter(i=>!drop.includes(i));return f.length===u.kits.length?true:await upd(doc('upgrades/'+id),{kits:f})};
+   if(!await strip('dn-noper-25',noPer)||!await strip('dn-nomon-200',[...mon45,...mon60])||!await strip('dn-nomon-320',[...mon45,...mon60]))return false;
+   const W=[['dn-per-28',{group:'Периферия',name:'Без периферии',order:1.05,price:-28000,priceInst:null,requires:'Клавиатура',kits:noPer},-28000],
+    ['dn-mon-45',{group:'Монитор',name:'Без монитора',order:1.05,price:-45000,priceInst:null,requires:'Монитор',kits:mon45},-45000],
+    ['dn-mon-60',{group:'Монитор',name:'Без монитора',order:1.06,price:-60000,priceInst:null,requires:'Монитор',kits:mon60},-60000]];
+   for(const [id,d,c] of W){if(!d.kits.length)continue;if(!await put(doc('upgrades/'+id),d)||!await put(doc('costs/up_'+id),{cost:c,at:Date.now()}))return false}
+   if(S.upgrades.some(u=>u.id==='dn-noperi')){if(!await upd(doc('upgrades/dn-noperi'),{price:-28000})||!await put(doc('costs/up_dn-noperi'),{cost:-28000,at:Date.now()}))return false}
+   return true}}
 ];
 let patchBusy=false;
 async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDone))return;const todo=DATA_PATCHES.filter(p=>!S.patchesDone.includes(p.id));if(!todo.length)return;patchBusy=true;
