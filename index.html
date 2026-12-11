@@ -1565,7 +1565,7 @@ function noteRow(n,showWho){
 }
 VIEW.notes=()=>{
   const now=Date.now(),t=todayKey(),me=whoId();const adminAll=S.isAdmin&&!S.viewAs;
-  const who=S.f.notesWho||(adminAll?'all':'me');
+  const who=S.f.notesWho||'all';
   let base=S.notes;if(who==='me')base=base.filter(n=>n.createdBy===me);else if(who!=='all')base=base.filter(n=>n.createdBy===who);
   const q=(S.f.notesQ||'').toLowerCase().trim();if(q)base=base.filter(n=>[n.phone,n.name,n.text,n.tag].join(' ').toLowerCase().includes(q));
   const open=base.filter(n=>n.status!=='done');
@@ -1577,7 +1577,7 @@ VIEW.notes=()=>{
   const block=(title,arr,cls)=>arr.length?`<div class="section-h"><h2 ${cls?`style="color:var(--${cls})"`:''}>${title}</h2><span class="spacer"></span><span class="muted small num">${arr.length}</span></div><div class="list">${arr.map(n=>noteRow(n,showWho)).join('')}</div>`:'';
   return `<div class="desk2"><div>
   <div class="section-h"><h2 style="font-size:18px">Заметки</h2><span class="spacer"></span>
-   <div class="chips">${[['me','Мои'],['all','Все'],...(adminAll?mgrs.map(m=>[m.id,m.name]):[])].map(([v,tt])=>`<button class="chip" data-act="fNotesWho" data-v="${esc(v)}" aria-pressed="${who===v}">${esc(tt)}</button>`).join('')}</div></div>
+   <div class="chips">${[['me','Мои'],['all','Все'],...mgrs.map(m=>[m.id,m.name])].map(([v,tt])=>`<button class="chip" data-act="fNotesWho" data-v="${esc(v)}" aria-pressed="${who===v}">${esc(tt)}</button>`).join('')}</div></div>
   <input class="inp" id="notesQ" data-keep data-input="notesQ" placeholder="Поиск по номеру, имени, тексту" value="${esc(S.f.notesQ||'')}">
   ${block('Просрочено — написать сейчас',g.over,'bad')}
   ${block('Сегодня',g.today,'')}
@@ -1596,7 +1596,7 @@ VIEW.notes=()=>{
     <div class="checks">${quickTimes().map(([l,ts])=>`<button type="button" class="chip" data-act="qt" data-ts="${ts}" data-for="nt-at">${l}</button>`).join('')}</div></div>
    <button class="btn primary" type="submit">Добавить</button>
   </form></div>
-  <div class="muted small">Просроченные заметки видит администратор в «Сводке».</div>
+  <div class="muted small">Заметки общие: все менеджеры видят и могут редактировать заметки друг друга.</div>
   </div></div>`;
 };
 function sheetNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return null;
