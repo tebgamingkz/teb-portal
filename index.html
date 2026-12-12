@@ -651,8 +651,8 @@ const CASES=['WaterCube White','WaterCube Black','A310 White','A310 Black'];
 const CASES_MORE=['A275 White','A275 Black','RAPTOR Black'];
 const CITY_CHIPS=['Алматы','Астана','Караганда','Шымкент'];
 const isCOD=o=>o.paid==='cod'||o.paid==='partial'||o.payType==='cod';
-/* заказ с Kaspi магазина, доставка курьером: оплачен, но курьер должен взять у клиента код из Kaspi, иначе деньги не придут */
-const needKaspiCode=o=>!!(o&&!o.almStop&&o.kaspiNum&&o.delivery!=='pickup'&&!isCOD(o));
+/* заказ с Kaspi магазина, доставка курьером ТОЛЬКО по Алматы (межгород — код не нужен): оплачен, но курьер должен взять у клиента код из Kaspi, иначе деньги не придут */
+const needKaspiCode=o=>!!(o&&!o.almStop&&o.kaspiNum&&o.delivery!=='pickup'&&!isCOD(o)&&(!String(o.city||'').trim()||/алматы|almaty/i.test(o.city)));
 const dueOf=o=>Math.max(0,(+o.amount||0)-(o.paid==='partial'?(+o.prepaid||0):0))+(+o.deliveryFee||0);
 const DELIV={install:'Доставить и подключить',drop:'Просто доставить',pickup:'Самовывоз',delivery:'Доставка'};
 const DTYPE=[
