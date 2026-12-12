@@ -907,6 +907,15 @@ const DATA_PATCHES=[
    if(m.length!==1)return true;const k=m[0];
    if(+k.price===725000&&+k.priceKaspi===852000)return true;
    return await upd(doc('kits/'+k.id),{price:725000,priceKaspi:852000})}},
+ {id:'begemot-variants-630-695-2026-12-12',label:'Бегамот: только ПК 630 000 / 742 000, ПК + монитор 695 000 / 818 000',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
+   const bs=S.kits.filter(k=>!k.custom&&k.family==='Бегамот'&&k.id!=='begemot');
+   const pcmon=bs.filter(k=>has(k,'Монитор')&&!has(k,'Клавиатура')),pc=bs.filter(k=>!has(k,'Монитор')&&!has(k,'Клавиатура'));
+   for(const [arr,cash,inst] of [[pcmon,695000,818000],[pc,630000,742000]]){
+     if(arr.length!==1)continue;const k=arr[0];if(+k.price===cash&&+k.priceKaspi===inst)continue;
+     if(!await upd(doc('kits/'+k.id),{price:cash,priceKaspi:inst}))return false}
+   return true}},
  {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
    return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
