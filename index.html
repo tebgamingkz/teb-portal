@@ -651,6 +651,8 @@ const CASES=['WaterCube White','WaterCube Black','A310 White','A310 Black'];
 const CASES_MORE=['A275 White','A275 Black','RAPTOR Black'];
 const CITY_CHIPS=['Алматы','Астана','Караганда','Шымкент'];
 const isCOD=o=>o.paid==='cod'||o.paid==='partial'||o.payType==='cod';
+/* заказ с Kaspi магазина, доставка курьером: оплачен, но курьер должен взять у клиента код из Kaspi, иначе деньги не придут */
+const needKaspiCode=o=>!!(o&&!o.almStop&&o.kaspiNum&&o.delivery!=='pickup'&&!isCOD(o));
 const dueOf=o=>Math.max(0,(+o.amount||0)-(o.paid==='partial'?(+o.prepaid||0):0))+(+o.deliveryFee||0);
 const DELIV={install:'Доставить и подключить',drop:'Просто доставить',pickup:'Самовывоз',delivery:'Доставка'};
 const DTYPE=[
@@ -1470,6 +1472,7 @@ function orderText(o){
   if(o.payType==='mixed'&&o.mixCash)L.push(`🔀 ${money(o.mixCash)} наличными + ${money(o.amount-o.mixCash)} в рассрочку ${viaName(o.mixVia)}`);
   L.push(`💳 Оплата: ${PAY[o.payType]||''}${o.paid==='partial'?` · оплачено ${money(o.prepaid)}`:o.paid==='paid'||!isCOD(o)?' · оплачено полностью':''}`);
   if(isCOD(o))L.push(`*К оплате при получении: ${money(dueOf(o))}*`);
+  if(needKaspiCode(o))L.push(`🔑 *Оплачен через Kaspi, но нужен КОД:* курьер берёт у клиента код из Kaspi (SMS / приложение), без него деньги не поступят`);
   if(o.delivery==='pickup')L.push(`📍 Самовывоз из шоурума, ${o.city||'Алматы'}`);
   else{L.push(`📦 ${dtOf(o.dtype)?.t||DELIV[o.delivery]||'Доставка'}: ${[o.city,o.address].filter(Boolean).join(', ')}`);if(o.deliveryDate)L.push(`🕒 ${fmtDay(o.deliveryDate)}${o.deliverySlot?', '+o.deliverySlot:''}`)}
   if(o.kaspiNum)L.push(`🧾 Заказ Kaspi: ${o.kaspiNum}`);
@@ -1537,7 +1540,7 @@ function chatText(o){
   let pay=`${PAY[o.payType]||''} ${nfmt(o.amount)}`;
   if(o.payType==='mixed'&&o.mixCash)pay+=` (${nfmt(o.mixCash)} нал + ${nfmt(o.amount-o.mixCash)} ${viaName(o.mixVia)})`;
   if(o.paid==='partial')pay+=` (предоплата ${nfmt(o.prepaid)}, остаток ${nfmt(dueOf(o))})`;
-  else if(isCOD(o))pay+=' — оплата при получении';else if(o.paid==='paid')pay+=' — оплачено';
+  else if(isCOD(o))pay+=' — оплата при получении';else if(o.paid==='paid')pay+=needKaspiCode(o)?' — оплачено, НУЖЕН КОД Kaspi от клиента':' — оплачено';
   L.push('',`💰Оплата - ${pay}`);
   if(o.deliveryFee&&o.delivery!=='pickup')L.push(`🚚 Доставка - ${nfmt(o.deliveryFee)}`);
   L.push(`⌛Время для доставки - ${o.deliveryDate?fmtDay(o.deliveryDate)+(o.deliverySlot?', '+o.deliverySlot:''):o.delivery==='pickup'?'самовывоз':'уточнить'}${o.delivery==='install'?' · доставка + подключение':''}`);
@@ -2259,7 +2262,7 @@ SHEET.order=id=>{
    ${o.phone?`<dt>Телефон</dt><dd class="num copy">${esc(o.phone)}</dd>`:''}
    <dt>Город</dt><dd>${esc(o.city||'—')}${o.address?' · '+esc(o.address):''}</dd>
    <dt>Получение</dt><dd>${esc(deliveryLine(o))}</dd>
-   <dt>Оплата</dt><dd>${esc(PAY[o.payType]||'—')}${o.amount?' · <span class="num">'+money(o.amount)+'</span>':''} ${o.paid==='partial'?`<span class="pill warn">оплачено ${mln(o.prepaid||0)}, остаток ${mln(dueOf(o))}</span>`:isCOD(o)?`<span class="pill warn">при получении ${mln(dueOf(o))}</span>`:'<span class="pill good">оплачено</span>'}</dd>
+   <dt>Оплата</dt><dd>${esc(PAY[o.payType]||'—')}${o.amount?' · <span class="num">'+money(o.amount)+'</span>':''} ${o.paid==='partial'?`<span class="pill warn">оплачено ${mln(o.prepaid||0)}, остаток ${mln(dueOf(o))}</span>`:isCOD(o)?`<span class="pill warn">при получении ${mln(dueOf(o))}</span>`:'<span class="pill good">оплачено</span>'+(needKaspiCode(o)?' <span class="pill warn">🔑 нужен код Kaspi</span>':'')}</dd>
    ${(o.gifts||[]).length?`<dt>Подарки</dt><dd>${esc(o.gifts.join(', '))}</dd>`:''}
    <dt>Сборщик</dt><dd>${o.builderId?esc(nameOf(o.builderId)):'не назначен'}</dd>
    ${o.ship?`<dt>Отправка</dt><dd>${esc(SHIP[o.ship]||o.ship)}${o.track?' · '+esc(o.track):''}</dd>`:''}
@@ -2912,7 +2915,7 @@ const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='
 function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||almDayKey();const dw=day===todayKey()?'сегодня':day===addDays(todayKey(),1)?'завтра':day;
   const first=o.client?String(o.client).trim().split(/\s+/)[0]:'';const due=almDue(o);
   const what=o.almStop?({return:'заберёт у вас возврат',exchange:'приедет по обмену',pickup:'заедет, чтобы забрать',deliver:'привезёт вам заказ'}[o.kind]||'приедет к вам'):'привезёт ваш заказ'+(o.num?' №'+o.num:'');
-  const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:'✅ Заказ оплачен — платить ничего не нужно');
+  const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:'✅ Заказ оплачен — платить ничего не нужно'+(needKaspiCode(o)?'\n🔑 Курьер попросит у вас код из Kaspi (придёт SMS или в приложении Kaspi). Пожалуйста, сообщите его при получении.':''));
   return ['Здравствуйте'+(first?', '+first:'')+'! 👋','Это TEB GAMING.','',
    `🚚 ${dw[0].toUpperCase()+dw.slice(1)} ваш курьер ${c.name} ${what}.`,
    ALM.eta[o.id]?`🕐 Ориентировочно приедем около ${almHM(ALM.eta[o.id])}. Возможна погрешность 10–15 минут из-за пробок. Перед приездом курьер позвонит.`:`🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом курьер позвонит)`,
@@ -2925,7 +2928,7 @@ const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
   <div class="t2">${esc(o.address||'адрес не указан')}${o.almApt?' · <b>'+esc(o.almApt)+'</b>':''}${g&&g.approx?' · <b>примерно</b>':''}</div>
-  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':'оплачено')} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±10–15 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
+  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':(needKaspiCode(o)?'оплачено · <b>🔑 взять код Kaspi у клиента</b>':'оплачено'))} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±10–15 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
   ${o.phone?`<a class="almtel" href="${almTel(o.phone)}" aria-label="Позвонить">📞</a>`:''}</div>`};
 VIEW.alm=()=>{
   const r=role();
