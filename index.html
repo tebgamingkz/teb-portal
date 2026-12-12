@@ -897,6 +897,14 @@ const DATA_PATCHES=[
      const inst=Math.round(c/.85/1000)*1000;
      if(+k.price===c&&+k.priceKaspi===inst)continue;if(!await upd(doc('kits/'+k.id),{price:c,priceKaspi:inst}))return false}
    return true}},
+ {id:'begemot-price-725-852-2026-12-12',label:'Бегамот (полный комплект): 725 000 нал / 852 000 Kaspi',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const isB=k=>/бегамот|бегемот|begemot|begamot/.test((String(k.name||'')+' '+String(k.family||'')).toLowerCase());
+   let m=S.kits.filter(k=>k.id==='begemot');
+   if(!m.length)m=S.kits.filter(k=>!k.custom&&isB(k)&&/setup/i.test(k.name||'')&&!/(^|\s)пк(\s|$)/i.test(k.name||''));
+   if(m.length!==1)return true;const k=m[0];
+   if(+k.price===725000&&+k.priceKaspi===852000)return true;
+   return await upd(doc('kits/'+k.id),{price:725000,priceKaspi:852000})}},
  {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
    return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
