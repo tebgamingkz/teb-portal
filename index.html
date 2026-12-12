@@ -916,6 +916,20 @@ const DATA_PATCHES=[
      if(arr.length!==1)continue;const k=arr[0];if(+k.price===cash&&+k.priceKaspi===inst)continue;
      if(!await upd(doc('kits/'+k.id),{price:cash,priceKaspi:inst}))return false}
    return true}},
+ {id:'ssd-1tb-45k-2026-12-12',label:'доплата за SSD 1 ТБ: +45 000',run:async()=>{
+   if(!['kits','upgrades'].every(n=>S.loaded.has(n)))return false;
+   for(const u of S.upgrades){
+     if(!(+u.price===40000)||!/ssd|nvme|m\.?2|накопит/i.test((u.name||'')+' '+(u.group||''))||!/(1\s*(tb|тб)|1000|1024)/i.test(u.name||''))continue;
+     if(!await upd(doc('upgrades/'+u.id),{price:45000}))return false}
+   const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
+   const sp=(k,r)=>String((k.specs||[]).find(x=>new RegExp('^'+r,'i').test(x[0]))?.[1]||'');
+   for(const k of S.kits.filter(k=>!k.custom&&k.family==='Испания'&&!has(k,'Монитор')&&!has(k,'Клавиатура'))){
+     let c=560000;const ram=sp(k,'(озу|оператив)'),ssd=sp(k,'ssd');
+     if(/(^|\D)32\s*(gb|гб)/i.test(ram))c+=/ddr\s?5/i.test(ram)?135000:45000;
+     if(/(1\s*(tb|тб)|1000|1024)/i.test(ssd))c+=45000;
+     const inst=Math.round(c/.85/1000)*1000;
+     if(+k.price===c&&+k.priceKaspi===inst)continue;if(!await upd(doc('kits/'+k.id),{price:c,priceKaspi:inst}))return false}
+   return true}},
  {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
    return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
