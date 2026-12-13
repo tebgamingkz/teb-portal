@@ -3367,6 +3367,8 @@ function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={termina
  if(a.perColor)nl.push('Цвет периферии: '+a.perColor);
  const f={...pre,client:a.client||'',phone:a.phone||'',city:wizCity(a),delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.addr||''),
   deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',note:nl.join('\n')};
+ {const pc=String(a.pcColor||'').toLowerCase();const fam=/a310/i.test(pre.caseModel||'')?'A310':'WaterCube';
+  if(/бел|white/.test(pc))f.caseModel=fam+' White';else if(/чер|чёр|black/.test(pc))f.caseModel=fam+' Black'}
  S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1});if(auto)setTimeout(()=>{const fm=document.querySelector('#sheet form[data-form="order"]');if(fm&&fm.checkValidity())fm.requestSubmit()},60)}
 const wizAdvance=()=>{const st=wizSteps(S.wiz.a);if(S.wiz.i>=st.length-1)return wizFinish();S.wiz.i++;openSheet('wiz',null)};
 SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.min(S.wiz.i,st.length-1)];const n=st.length;
