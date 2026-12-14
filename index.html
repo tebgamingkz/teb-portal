@@ -704,7 +704,13 @@ function blankHint(kit,caseModel,ups){if(!kit||kit.custom)return '';
   if(sameCfg.length&&caseModel)return `<div class="hint" style="background:rgba(230,160,30,.18)">🟡 Заготовок под эту конфигурацию: ${sameCfg.length} шт., но в другом корпусе. Выбранный корпус ${esc(caseModel)}: ${caseQty(caseModel)>0?'есть на складе — можно переставить/пересобрать':'на складе нет'}.</div>`;
   const near=all.length?` Готовых заготовок этого комплекта с другой конфигурацией: ${all.length} шт.`:'';
   return `<div class="hint" style="background:rgba(214,69,69,.12)">⚙️ Готовой заготовки именно под такие апгрейды нет — нужно <b>собрать с нуля</b>.${near} Зелёный корпус значит только «корпус есть на складе», а не «ПК готов».</div>`}
-function caseChips(sel){return `<div class="checks">${CASES.map(c=>{const q=caseQty(c);return `<button type="button" class="chip" data-act="calcCase" data-c="${esc(c)}" aria-pressed="${sel===c}" style="${avStyle(q)}">${esc(c)} · ${q>0?q+' шт':'нет'}</button>`}).join('')}</div>`}
+function caseChips(sel,kit){const ph=S.config.casePhotos||{};const bl=(S.blanks||[]).filter(b=>b.status==='ready'&&(!kit||b.kitId===kit.id));
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${CASES.map(c=>{const q=caseQty(c);const built=bl.filter(b=>b.caseModel===c).length;const id=ph[c];
+  return `<button type="button" data-act="calcCase" data-c="${esc(c)}" aria-pressed="${sel===c}" class="card" style="text-align:left;padding:8px;display:flex;flex-direction:column;gap:6px;${sel===c?'outline:2px solid var(--accent);':''}">
+  ${id?`<img src="/_blob/${esc(id)}" alt="${esc(c)}" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`:`<div class="muted" style="aspect-ratio:4/3;border-radius:8px;display:grid;place-items:center;background:rgba(128,128,128,.12);font-size:12px">нет фото</div>`}
+  <b style="font-size:13px">${esc(c)}</b>
+  <span style="font-size:12px;border-radius:6px;padding:3px 6px;${avStyle(q)}">корпус: ${q>0?q+' шт':'нет'}</span>
+  <span style="font-size:12px;border-radius:6px;padding:3px 6px;${avStyle(built)}">собрано: ${built} шт</span></button>`}).join('')}</div>`}
 function upGroupsHtml(sel,attr,kit){
   const groups=UP_GROUPS.map(g=>[g,S.upgrades.filter(u=>(u.group||'Прочее')===g&&(upFits(u,kit)||sel.includes(u.id))).sort((a,b)=>(+a.order||0)-(+b.order||0))]).filter(x=>x[1].length);
   if(!groups.length)return '<span class="muted small">Админ добавляет апгрейды на «Складе»</span>';
@@ -1428,7 +1434,7 @@ VIEW.calc=()=>{
 
   <div class="step"><span class="step-n">2</span><h3>Улучшения</h3>${ups.length?`<span class="spacer"></span><button class="btn sm" data-act="clearUps">Сбросить</button>`:''}</div>
   ${upGroupsHtml(S.calc.ups,'data-calc="up"',kitOf(S.calc.kitId))}
-  ${k&&!k.custom?`<div style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Корпус · зелёный — есть на складе, красный — нет</div>${caseChips(S.calc._case)}${blankHint(k,S.calc._case,S.calc.ups)}</div>`:''}
+  ${k&&!k.custom?`<div style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Корпус · зелёный — есть на складе, красный — нет</div>${caseChips(S.calc._case,k)}${blankHint(k,S.calc._case,S.calc.ups)}</div>`:''}
   ${k&&!k.custom?`<div style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Своя периферия · по желанию клиента</div>
    <div class="grid2"><input class="inp" id="perT" data-cc="perText" value="${esc(S.calc.perText||'')}" placeholder="например: Logitech G Pro + HyperX Cloud III"><input class="inp num" id="perP" data-cc="perPrice" inputmode="numeric" value="${S.calc.perPrice||''}" placeholder="доплата нал, ₸"></div></div>`:''}
 
