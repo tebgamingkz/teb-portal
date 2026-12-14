@@ -2341,7 +2341,7 @@ SHEET.order=id=>{
    <form class="form" data-form="margin" data-id="${esc(o.id)}" style="flex-direction:row;gap:8px"><input class="inp num" id="mg-${esc(o.id)}" name="margin" inputmode="numeric" data-keep value="${esc(mg?.margin??'')}" placeholder="${sugg!=null?'≈ '+nfmt(sugg):'Маржа, ₸'}"><button class="btn" type="submit">Сохранить</button></form>
    ${sugg!=null?`<div class="muted small">${mg?.margin==null?'Считается автоматически: ':'Авторасчёт: '}цена × ${PAY_F[o.payType]||1} − себестоимость (комплект + апгрейды) − подарки − 10 000 = <b class="num">${nfmt(sugg)}</b>. Впишите своё число, если отличается.</div>`:'<div class="muted small">Себестоимость не задана — впишите маржу вручную.</div>'}`:''}
   <div class="eyebrow">Примечания</div>
-  ${(o.notes||[]).map(n=>`<div class="note"><div>${esc(n.t)}</div><div class="meta">${esc(nameOf(n.by))} · ${fmtDT(n.at)}</div></div>`).join('')||'<div class="muted small">Пока нет.</div>'}
+  ${(o.notes||[]).map((n,ni)=>`<div class="note"><div>${esc(n.t)}</div><div class="meta">${esc(nameOf(n.by))} · ${fmtDT(n.at)} · <a href="#" data-act="noteEdit" data-id="${esc(o.id)}" data-i="${ni}">изменить</a> · <a href="#" data-act="noteDel" data-id="${esc(o.id)}" data-i="${ni}">удалить</a></div></div>`).join('')||'<div class="muted small">Пока нет.</div>'}
   <form class="sheet-composer" data-form="note" data-id="${esc(o.id)}"><input class="inp" id="note-${esc(o.id)}" name="t" data-keep placeholder="Примечание к заказу…" autocomplete="off"><button class="btn primary" type="submit" aria-label="Добавить">${icon('send')}</button></form>
   ${(o.history||[]).length?`<details><summary class="muted small" style="cursor:pointer">История (${o.history.length})</summary>${o.history.slice().reverse().map(h=>`<div class="note"><div class="small">${esc(h.t)}</div><div class="meta">${esc(nameOf(h.by))} · ${fmtDT(h.at)}</div></div>`).join('')}</details>`:''}`;
 };
@@ -3191,6 +3191,14 @@ ACT.editStock=d=>S.isAdmin&&openSheet('stockItem',d.id);
 ACT.editKit=d=>openSheet('kit',d.id||null);
 ACT.editDay=d=>openSheet('day',d.k);
 ACT.newExp=()=>{S.f.expPre=null;openSheet('exp',null)};
+ACT.noteEdit=async d=>{const o=S.orders.find(x=>x.id===d.id);const i=+d.i;if(!o||!(o.notes||[])[i])return;const cur=o.notes[i].t||'';
+  const t=window.prompt('Изменить примечание',cur);if(t==null)return;const v=t.trim();if(!v||v===cur)return;
+  const notes=o.notes.map((n,j)=>j===i?{...n,t:v,edited:Date.now()}:n);
+  if(await upd(doc('orders/'+o.id),{notes,history:hist(o,'Примечание изменено')}))relayOrderEdit({...o,notes,id:o.id},'примечание изменено')};
+ACT.noteDel=async d=>{const o=S.orders.find(x=>x.id===d.id);const i=+d.i;if(!o||!(o.notes||[])[i])return;
+  if(!window.confirm('Удалить примечание?\n\n'+(o.notes[i].t||'')))return;
+  const notes=o.notes.filter((n,j)=>j!==i);
+  if(await upd(doc('orders/'+o.id),{notes,history:hist(o,'Примечание удалено')}))relayOrderEdit({...o,notes,id:o.id},'примечание удалено')};
 ACT.payOut=d=>{S.f.expPre={memberId:d.m};openSheet('exp',null)};
 ACT.auditDone=async()=>{const k=todayKey();try{await doc('config/main').set({auditDone:{[k]:true}},{merge:true});S.config.auditDone={...(S.config.auditDone||{}),[k]:true};toast('Учёт отмечен');paint()}catch(e){toast(errText(e))}};
 ACT.newTask=()=>openSheet('task',null);
