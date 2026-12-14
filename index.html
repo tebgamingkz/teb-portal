@@ -1353,7 +1353,7 @@ const FAMILIES=['Бегамот','Капкара','Испания','Кастом
 const familyKits=f=>kitsSorted().filter(k=>k.family===f);
 const sameUps=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 const remUps=k=>{if(!k||k.custom)return null;const f=g=>S.upgrades.find(u=>u.group===g&&(+u.price||0)<0&&/^без /i.test(u.name||'')&&upFits(u,k));return{per:f('Периферия'),mon:f('Монитор')}};
-function modeHtml(k){const r=remUps(k);if(!r||!r.per||k.price==null||k.price==='')return '';if(k.family&&familyKits(k.family).length>1)return '';
+function modeHtml(k){const r=remUps(k);if(!r||!r.per||k.price==null||k.price==='')return '';if(/бегамот|бегемот|begemot|begamot/i.test(String(k.family||'')+' '+String(k.name||''))&&familyKits(k.family).length>1)return '';
   const sel=S.calc.ups||[];const hp=sel.includes(r.per.id),hm=!!(r.mon&&sel.includes(r.mon.id));const cur=hp&&hm?'pc':hp?'pcmon':'full';
   const b=+k.price,pp=+r.per.price||0,pm=r.mon?+r.mon.price||0:0;
   const M=[['full','Полный комплект',b],['pcmon','ПК + монитор',b+pp]];if(r.mon)M.push(['pc','Только ПК',b+pp+pm]);
@@ -1914,8 +1914,8 @@ const perPrice=()=>S.calc.perText||S.calc.perPrice?(+S.calc.perPrice||0):0;
 function customForm(){
   const price=+S.calc.cPrice||0;const specs=S.calc.cSpecs||'';const kaspi=up1k(price/.85);
   return `<div class="panel form">
-   <div class="section-h"><h2>Кастом ПК</h2><span class="spacer"></span><span class="muted small">пишите как в чате</span></div>
-   <div class="field"><label for="cc-specs">Характеристики</label><textarea class="inp" id="cc-specs" data-cc="cSpecs" rows="7" style="min-height:150px" placeholder="Процессор, видеокарта, память, SSD, корпус, монитор, периферия — как прислал клиент">${esc(specs)}</textarea></div>
+   <div class="section-h"><h2>Кастом ПК</h2><span class="spacer"></span><span class="muted small">вставьте сообщение целиком</span></div>
+   <div class="field"><label for="cc-specs">Сообщение с характеристиками и ценой</label><textarea class="inp" id="cc-specs" data-cc="cSpecs" rows="7" style="min-height:150px" placeholder="Вставьте текст целиком: процессор, видеокарта, память, SSD, корпус… и цену. Цену определю сам, ниже её можно поправить">${esc(specs)}</textarea></div>
    <div class="grid2"><div class="field"><label for="cc-price">Цена наличными, ₸</label><input class="inp num" id="cc-price" data-cc="cPrice" inputmode="numeric" value="${price||''}" placeholder="сами ставите цену"></div>
    <div class="field"><label for="cc-cl">Клиент (по желанию)</label><input class="inp" id="cc-cl" data-cc="cClient" value="${esc(S.calc.cClient||'')}" placeholder="имя"></div></div>
    ${price?`<div class="total"><div class="eyebrow">Итого · кастом</div><div class="total-v num">${money(price)}</div><div class="total-s">наличными · Kaspi ${money(kaspi)} — от ${money(ceil(kaspi/24))}/мес</div></div>`:''}
@@ -4039,7 +4039,12 @@ document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)retur
   const b=f.querySelector('button[type="submit"]');if(b){if(b.disabled)return;b.disabled=true}
   Promise.resolve(h(new FormData(f),f)).finally(()=>{if(b&&b.isConnected)b.disabled=false})});
 let inT;
-document.addEventListener('input',e=>{const cc=e.target.dataset?.cc;if(cc){S.calc[cc]=['perPrice','cPrice','own'].includes(cc)?(num(e.target.value)||0):e.target.value;clearTimeout(inT);inT=setTimeout(paint,350);return}
+function guessPrice(t){t=String(t||'');const toN=(a,suf)=>{let n=+String(a).replace(/[\s\u00a0]/g,'');if(/^(к|k|тыс)/i.test(suf||'')&&n<10000)n*=1000;return n};
+  const R=/(\d{1,3}(?:[ \u00a0]\d{3})+|\d{2,7})\s*(к\b|k\b|тыс\w*|₸|тг|тенге|т\b)?/gi;let m;const all=[];
+  while((m=R.exec(t))){const n=toN(m[1],m[2]);if(n>=150000&&n<=5000000)all.push({n,i:m.index,suf:m[2]||'',pre:t.slice(Math.max(0,m.index-18),m.index).toLowerCase()})}
+  if(!all.length)return 0;const kw=all.find(x=>/цен|итог|стоим|сумм|за всё|за все|к оплате/.test(x.pre));if(kw)return kw.n;
+  const cur=all.filter(x=>x.suf);if(cur.length)return cur[cur.length-1].n;return all[all.length-1].n}
+document.addEventListener('input',e=>{const cc=e.target.dataset?.cc;if(cc){S.calc[cc]=['perPrice','cPrice','own'].includes(cc)?(num(e.target.value)||0):e.target.value;if(cc==='cSpecs'&&!S.calc.cPriceManual){const g=guessPrice(e.target.value);if(g)S.calc.cPrice=g}if(cc==='cPrice')S.calc.cPriceManual=!!S.calc.cPrice;clearTimeout(inT);inT=setTimeout(paint,350);return}
   const mx=e.target.dataset?.mix;if(mx==='cash'){S.calc.mixCash=num(e.target.value)||0;clearTimeout(inT);inT=setTimeout(paint,250);return}
   const of=e.target.closest&&e.target.closest('form[data-form="order"]');if(of){recalcOrderForm(of,e.target);return}const k=e.target.dataset?.input;if(!k)return;S.f[k]=e.target.value;clearTimeout(inT);inT=setTimeout(paint,180)});
 document.addEventListener('change',e=>{
