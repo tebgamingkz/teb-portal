@@ -943,6 +943,17 @@ const DATA_PATCHES=[
      if(Object.keys(d).length&&!await upd(doc('kits/'+k.id),d))return false}
    if(S.loaded.has('upgrades'))for(const u of S.upgrades.filter(u=>/legion/i.test(u.name||'')&&(!u.family||u.family==='Бегамот'))){if(!await upd(doc('upgrades/'+u.id),{name:fix(u.name)}))return false}
    return true}},
+ {id:'site-prices-2026-12-14',label:'Цены комплектов как на сайте tebgaming.kz',run:async()=>{if(!S.loaded.has('kits'))return false;
+   const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);const nm=k=>(String(k.name||'')+' '+String(k.family||'')).toLowerCase();
+   const T=[[/арена|arena/,615000,724000,'ARENA SETUP'],[/бо[её]в|boev/,805000,947000,'BOEVOY'],[/испани|espan/,633000,745000,'Espania'],[/фури|furia/,880000,1036000,'FURIA'],
+    [/халк|\bhalk\b/,500000,588000,'HALK SETUP'],[/халык|halyq|halyk/,760000,895000,'HALYQ SETUP'],[/hyper\s*x|хайпер/,674000,793000,'HYPER X'],[/жана|jana/,610000,718000,'Jana Jyl'],
+    [/капкар|qapqar|kapkar/,760000,895000,'QAPQARA SETUP'],[/вип|vip/,939000,1105000,'VIP Казах'],[/базару/,690000,812000,'БАЗАРУ НЕТ'],[/газел|gazel/,605000,712000,'Газель Айда']];
+   const miss=[];let n=0;
+   for(const [re,c,i,label] of T){const arr=S.kits.filter(k=>!k.custom&&k.family!=='Бегамот'&&has(k,'Монитор')&&has(k,'Клавиатура')&&re.test(nm(k)));
+     if(arr.length!==1){miss.push(label+(arr.length?' ('+arr.length+' шт.)':' (не найден)'));continue}
+     const k=arr[0];if(+k.price===c&&+k.priceKaspi===i)continue;if(!await upd(doc('kits/'+k.id),{price:c,priceKaspi:i}))return false;n++}
+   if(miss.length)setTimeout(()=>toast('Цены с сайта: не обновлены — '+miss.join(', ')),3000);
+   return true}},
  {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
    return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
