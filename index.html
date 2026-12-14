@@ -685,10 +685,10 @@ function blankHint(kit,caseModel,ups){if(!kit||kit.custom)return '';
   const want=blankUps(ups);const all=(S.blanks||[]).filter(b=>b.status==='ready'&&b.kitId===kit.id);
   const okCase=b=>!caseModel||!b.caseModel||b.caseModel===caseModel;
   const rb=all.filter(b=>okCase(b)&&blankUps(b.upgrades)===want);
-  if(rb.length)return `<div class="hint" style="background:rgba(31,157,85,.14)">✅ <b>Готов прямо сейчас</b> — заготовка ${rb.map(blankName).join(', ')}${rb[0].caseModel?' ('+esc(rb[0].caseModel)+')':''}. Можно выдавать без сборки.</div>`;
+  if(rb.length)return `<div class="hint" style="background:rgba(31,157,85,.14)">✅ <b>Готов прямо сейчас</b> — готовых: ${rb.length} шт. Можно выдавать без сборки.</div>`;
   const sameCfg=all.filter(b=>blankUps(b.upgrades)===want);
-  if(sameCfg.length&&caseModel)return `<div class="hint" style="background:rgba(230,160,30,.18)">🟡 Заготовка под эту конфигурацию есть (${sameCfg.map(b=>blankName(b)+' · '+esc(b.caseModel||'корпус не указан')).join(', ')}), но в другом корпусе. Выбранный корпус ${esc(caseModel)}: ${caseQty(caseModel)>0?'есть на складе — можно переставить/пересобрать':'на складе нет'}.</div>`;
-  const near=all.length?` Готовые заготовки этого комплекта с другой конфигурацией: ${all.map(b=>blankName(b)).join(', ')}.`:'';
+  if(sameCfg.length&&caseModel)return `<div class="hint" style="background:rgba(230,160,30,.18)">🟡 Заготовок под эту конфигурацию: ${sameCfg.length} шт., но в другом корпусе. Выбранный корпус ${esc(caseModel)}: ${caseQty(caseModel)>0?'есть на складе — можно переставить/пересобрать':'на складе нет'}.</div>`;
+  const near=all.length?` Готовых заготовок этого комплекта с другой конфигурацией: ${all.length} шт.`:'';
   return `<div class="hint" style="background:rgba(214,69,69,.12)">⚙️ Готовой заготовки именно под такие апгрейды нет — нужно <b>собрать с нуля</b>.${near} Зелёный корпус значит только «корпус есть на складе», а не «ПК готов».</div>`}
 function caseChips(sel){return `<div class="checks">${CASES.map(c=>{const q=caseQty(c);return `<button type="button" class="chip" data-act="calcCase" data-c="${esc(c)}" aria-pressed="${sel===c}" style="${avStyle(q)}">${esc(c)} · ${q>0?q+' шт':'нет'}</button>`}).join('')}</div>`}
 function upGroupsHtml(sel,attr,kit){
