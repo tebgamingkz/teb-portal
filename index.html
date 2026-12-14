@@ -688,7 +688,14 @@ const partQty=name=>{if(/ddr\d|ддр/i.test(String(name||''))){const r=ramQty(n
 const AV_GROUPS=['Видеокарта','Память','Накопители','Процессор и охлаждение'];
 const avStyle=q=>q==null?'':q>0?'box-shadow:inset 0 0 0 2px #1f9d55;background:rgba(31,157,85,.14)':'box-shadow:inset 0 0 0 2px #d64545;background:rgba(214,69,69,.14)';
 const blankUps=ids=>(ids||[]).filter(id=>AV_GROUPS.includes(upOf(id)?.group)).sort().join('|');
+const tr=t=>String(t||'').toLowerCase().replace(/бегамот|бегемот/g,'begamot').replace(/газель/g,'gazel').replace(/[^a-z0-9а-яё]+/g,' ').trim();
+const readyComps=()=>(S.stock||[]).filter(x=>/готов/i.test(x.cat||'')&&(+x.qty||0)>0);
+function readyFor(kit,ups){const kn=tr(kit.family||kit.name).split(' ')[0];if(!kn)return [];
+  const want1tb=(ups||[]).some(id=>/1\s*(tb|тб)/i.test(upOf(id)?.name||''));
+  return readyComps().filter(x=>{const n=tr(x.name);if(!n.includes(kn))return false;const is1=/1\s*(tb|тб)/.test(n);return is1===want1tb})}
 function blankHint(kit,caseModel,ups){if(!kit||kit.custom)return '';
+  const rc=readyFor(kit,ups);const rcN=rc.reduce((a,x)=>a+(+x.qty||0),0);
+  if(rcN>0)return `<div class="hint" style="background:rgba(31,157,85,.14)">✅ <b>Готов прямо сейчас</b> — готовых комплектов на складе: ${rcN} шт. Можно выдавать без сборки.</div>`;
   const want=blankUps(ups);const all=(S.blanks||[]).filter(b=>b.status==='ready'&&b.kitId===kit.id);
   const okCase=b=>!caseModel||!b.caseModel||b.caseModel===caseModel;
   const rb=all.filter(b=>okCase(b)&&blankUps(b.upgrades)===want);
@@ -2216,10 +2223,12 @@ VIEW.avail=()=>{
   const ready=(S.blanks||[]).filter(b=>b.status==='ready');const groups={};
   ready.forEach(b=>{const k=kitOf(b.kitId);const key=k?k.name:(b.product||'Без комплекта');(groups[key]=groups[key]||[]).push(b)});
   const gh=Object.keys(groups).sort().map(n=>`<div class="row"><div class="grow"><b>${esc(n)}</b><div class="muted">${groups[n].map(b=>esc(blankName(b))+(b.caseModel?' · '+esc(b.caseModel):'')).join(' · ')}</div></div><div class="side num">${groups[n].length} шт</div></div>`).join('');
+  const rcs=readyComps();
+  const rch=rcs.map(x=>`<div class="row"><div class="grow"><b>${esc(x.name)}</b></div><div class="side num">${x.qty} шт</div></div>`).join('');
   const building=(S.blanks||[]).filter(b=>b.status==='build').length;
   return `<div class="section-h"><h2>Корпуса</h2></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">${cards}</div>
   <div class="section-h"><h2>Готовые комплекты (заготовки)</h2></div>
-  <div class="list">${gh||'<div class="empty">Готовых заготовок нет — всё собирается с нуля.</div>'}</div>
+  <div class="list">${rch}${gh||(rch?'':'<div class="empty">Готовых заготовок нет — всё собирается с нуля.</div>')}</div>
   ${building?`<div class="muted" style="margin-top:8px">⚙️ В сборке сейчас: ${building}</div>`:''}`;
 };
 
