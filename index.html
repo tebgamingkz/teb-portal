@@ -673,6 +673,8 @@ const upFits=(u,k)=>!k||((!u.family||u.family===k.family)&&(!u.kits||u.kits.incl
 const upSign=p=>p<0?`−${mln(-p)}`:`+${mln(p)}`;
 /* ---------- наличие: склад / заготовки ---------- */
 const avNorm=t=>String(t||'').toLowerCase().replace(/белый|белая|белое/g,'white').replace(/ч[её]рный|ч[её]рная|ч[её]рное/g,'black').replace(/[^a-z0-9а-яё]/g,'');
+const CASE_PHOTOS={'A310 Black':'photos/a310-black.jpg'};
+const casePhotoSrc=c=>{const v=(S.config.casePhotos||{})[c];return v?'/_blob/'+v:(CASE_PHOTOS[c]||'')};
 const caseStock=()=>(S.stock||[]).filter(x=>/корпус/i.test((x.cat||'')+' '+(x.name||'')));
 const caseItem=c=>{const n=avNorm(c);return caseStock().filter(x=>avNorm(x.name).includes(n))};
 const caseQty=c=>{const it=caseItem(c);return it.length?it.reduce((a,x)=>a+(+x.qty||0),0):0};
@@ -704,10 +706,10 @@ function blankHint(kit,caseModel,ups){if(!kit||kit.custom)return '';
   if(sameCfg.length&&caseModel)return `<div class="hint" style="background:rgba(230,160,30,.18)">🟡 Заготовок под эту конфигурацию: ${sameCfg.length} шт., но в другом корпусе. Выбранный корпус ${esc(caseModel)}: ${caseQty(caseModel)>0?'есть на складе — можно переставить/пересобрать':'на складе нет'}.</div>`;
   const near=all.length?` Готовых заготовок этого комплекта с другой конфигурацией: ${all.length} шт.`:'';
   return `<div class="hint" style="background:rgba(214,69,69,.12)">⚙️ Готовой заготовки именно под такие апгрейды нет — нужно <b>собрать с нуля</b>.${near} Зелёный корпус значит только «корпус есть на складе», а не «ПК готов».</div>`}
-function caseChips(sel,kit){const ph=S.config.casePhotos||{};const bl=(S.blanks||[]).filter(b=>b.status==='ready'&&(!kit||b.kitId===kit.id));
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${CASES.map(c=>{const q=caseQty(c);const built=bl.filter(b=>b.caseModel===c).length;const id=ph[c];
+function caseChips(sel,kit){const bl=(S.blanks||[]).filter(b=>b.status==='ready'&&(!kit||b.kitId===kit.id));
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">${CASES.map(c=>{const q=caseQty(c);const built=bl.filter(b=>b.caseModel===c).length;const src=casePhotoSrc(c);
   return `<button type="button" data-act="calcCase" data-c="${esc(c)}" aria-pressed="${sel===c}" class="card" style="text-align:left;padding:8px;display:flex;flex-direction:column;gap:6px;${sel===c?'outline:2px solid var(--accent);':''}">
-  ${id?`<img src="/_blob/${esc(id)}" alt="${esc(c)}" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`:`<div class="muted" style="aspect-ratio:4/3;border-radius:8px;display:grid;place-items:center;background:rgba(128,128,128,.12);font-size:12px">нет фото</div>`}
+  ${src?`<img src="${esc(src)}" alt="${esc(c)}" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">`:`<div class="muted" style="aspect-ratio:4/3;border-radius:8px;display:grid;place-items:center;background:rgba(128,128,128,.12);font-size:12px">нет фото</div>`}
   <b style="font-size:13px">${esc(c)}</b>
   <span style="font-size:12px;border-radius:6px;padding:3px 6px;${avStyle(q)}">корпус: ${q>0?q+' шт':'нет'}</span>
   <span style="font-size:12px;border-radius:6px;padding:3px 6px;${avStyle(built)}">собрано: ${built} шт</span></button>`}).join('')}</div>`}
@@ -2221,10 +2223,10 @@ VIEW.stock=()=>{
   <div class="list">${S.upgrades.length?S.upgrades.map(u=>{const uc=costOf('up_'+u.id);return `<button class="row" ${adm?`data-act="editUp" data-id="${esc(u.id)}"`:'style="cursor:default"'}><div class="main"><div class="t1">${esc(u.name)}<span class="pill">${esc(u.group||'Прочее')}</span></div><div class="t2">${u.price==null?'<span style="color:var(--warn)">доплата не задана</span>':`+${nfmt(u.price)} наличными · Kaspi +${nfmt(up1k(u.price/.85))}`}</div></div>${adm&&uc!=null?`<div class="side num">себест. +${nfmt(uc)}</div>`:''}</button>`}).join(''):'<div class="empty">Апгрейдов нет.</div>'}</div>`}`;
 };
 VIEW.avail=()=>{
-  const adm=S.isAdmin&&!S.viewAs;const ph=S.config.casePhotos||{};
-  const cards=CASES.map(c=>{const q=caseQty(c);const id=ph[c];
+  const adm=S.isAdmin&&!S.viewAs;
+  const cards=CASES.map(c=>{const q=caseQty(c);const src=casePhotoSrc(c);const id=src;
     return `<div class="card" style="padding:10px;display:flex;flex-direction:column;gap:8px">
-    ${id?`<img src="/_blob/${esc(id)}" alt="${esc(c)}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px">`:`<div style="aspect-ratio:4/3;border-radius:10px;display:grid;place-items:center;background:rgba(128,128,128,.12)" class="muted">нет фото</div>`}
+    ${id?`<img src="${esc(src)}" alt="${esc(c)}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px">`:`<div style="aspect-ratio:4/3;border-radius:10px;display:grid;place-items:center;background:rgba(128,128,128,.12)" class="muted">нет фото</div>`}
     <b>${esc(c)}</b><div style="${avStyle(q)};border-radius:8px;padding:6px 10px"><b>${q>0?'В наличии: '+q+' шт':'Нет в наличии'}</b></div>
     ${adm&&S.assets?`<label class="btn sm" for="cp-${esc(avNorm(c))}">${icon('cam')}${id?'Заменить фото':'Загрузить фото'}</label><input type="file" id="cp-${esc(avNorm(c))}" accept="image/*" hidden data-change="casePhoto" data-c="${esc(c)}">`:''}</div>`}).join('');
   const ready=(S.blanks||[]).filter(b=>b.status==='ready');const groups={};
