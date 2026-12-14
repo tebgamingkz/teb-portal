@@ -677,7 +677,14 @@ const caseStock=()=>(S.stock||[]).filter(x=>/корпус/i.test((x.cat||'')+' '
 const caseItem=c=>{const n=avNorm(c);return caseStock().filter(x=>avNorm(x.name).includes(n))};
 const caseQty=c=>{const it=caseItem(c);return it.length?it.reduce((a,x)=>a+(+x.qty||0),0):0};
 const avTokens=t=>(String(t||'').toLowerCase().match(/[a-z]*\d+[a-z0-9]*/g)||[]).filter(x=>x.length>=2&&!/^(gb|tb|mhz|гб|тб)$/.test(x));
-const partQty=name=>{const tk=avTokens(name);if(!tk.length)return null;const st=(S.stock||[]).filter(x=>isComp(x)&&tk.every(t=>String(x.name||'').toLowerCase().replace(/[\s-]/g,'').includes(t)));return st.length?st.reduce((a,x)=>a+(+x.qty||0),0):0};
+const ramNorm=t=>String(t||'').toLowerCase().replace(/ддр/g,'ddr').replace(/гб/g,'gb').replace(/\s+/g,'');
+function ramQty(name){const n=ramNorm(name);const d=(n.match(/ddr([45])/)||[])[1];const g=+((n.match(/(\d+)gb/)||[])[1]||0);if(!d||!g)return undefined;
+  const st=(S.stock||[]).filter(x=>/ddr/i.test(ramNorm(x.name))&&ramNorm(x.name).includes('ddr'+d));
+  const cap=x=>+((ramNorm(x.name).match(/(\d+)gb/)||[])[1]||0);
+  const exact=st.filter(x=>cap(x)===g).reduce((a,x)=>a+(+x.qty||0),0);
+  const half=g%2===0?st.filter(x=>cap(x)===g/2).reduce((a,x)=>a+(+x.qty||0),0):0;
+  return exact+Math.floor(half/2)}
+const partQty=name=>{if(/ddr\d|ддр/i.test(String(name||''))){const r=ramQty(name);if(r!==undefined)return r>2?r:0}const tk=avTokens(name);if(!tk.length)return null;const st=(S.stock||[]).filter(x=>isComp(x)&&tk.every(t=>String(x.name||'').toLowerCase().replace(/[\s-]/g,'').includes(t)));return st.length?st.reduce((a,x)=>a+(+x.qty||0),0):0};
 const AV_GROUPS=['Видеокарта','Память','Накопители','Процессор и охлаждение'];
 const avStyle=q=>q==null?'':q>0?'box-shadow:inset 0 0 0 2px #1f9d55;background:rgba(31,157,85,.14)':'box-shadow:inset 0 0 0 2px #d64545;background:rgba(214,69,69,.14)';
 const blankUps=ids=>(ids||[]).filter(id=>AV_GROUPS.includes(upOf(id)?.group)).sort().join('|');
