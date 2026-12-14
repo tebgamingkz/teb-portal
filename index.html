@@ -935,7 +935,7 @@ const DATA_PATCHES=[
    if((S.expenses||[]).some(e=>e.memberId===m[0].id&&e.date==='2026-12-14'&&+e.amount===30000&&e.cat==='Зарплата'))return true;
    return await put(col('expenses').doc('payout-aya-20261214'),{date:'2026-12-14',cat:'Зарплата',amount:30000,memberId:m[0].id,note:'Выдано 14.12',at:Date.now()})}},
  {id:'begemot-monitor-alienware-2026-12-14',label:'Бегамот: монитор Dell Alienware 300 Гц вместо Lenovo Legion',run:async()=>{if(!S.loaded.has('kits'))return false;
-   const RE=/(?:lenovo\s*)?legion(?:\s+[a-z]*\d\w*)?(?:\s*\d{3}\s*(?:гц|hz))?(?:\s*\d{3}\s*(?:гц|hz))?/gi;const NEW='Dell Alienware 300 Гц';
+   const RE=/(?:lenovo\s*)?legion(?:\s+[a-z]+\d\w*)?(?:\s*\d{3}\s*(?:гц|hz))?(?:\s*\d{3}\s*(?:гц|hz))?/gi;const NEW='Dell Alienware 300 Гц';
    const fix=v=>typeof v==='string'?v.replace(RE,NEW):v;
    for(const k of S.kits.filter(k=>k.family==='Бегамот')){const d={};
      if(Array.isArray(k.specs)){const ns=k.specs.map(r=>Array.isArray(r)?r.map(fix):r);if(JSON.stringify(ns)!==JSON.stringify(k.specs))d.specs=ns}
