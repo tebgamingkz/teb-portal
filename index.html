@@ -682,9 +682,14 @@ const AV_GROUPS=['Видеокарта','Память','Накопители','�
 const avStyle=q=>q==null?'':q>0?'box-shadow:inset 0 0 0 2px #1f9d55;background:rgba(31,157,85,.14)':'box-shadow:inset 0 0 0 2px #d64545;background:rgba(214,69,69,.14)';
 const blankUps=ids=>(ids||[]).filter(id=>AV_GROUPS.includes(upOf(id)?.group)).sort().join('|');
 function blankHint(kit,caseModel,ups){if(!kit||kit.custom)return '';
-  const want=blankUps(ups);const rb=(S.blanks||[]).filter(b=>b.status==='ready'&&(b.kitId===kit.id)&&(!caseModel||b.caseModel===caseModel)&&blankUps(b.upgrades)===want);
-  if(rb.length)return `<div class="hint" style="background:rgba(31,157,85,.14)">✅ <b>Готов прямо сейчас</b> — заготовка ${rb.map(blankName).join(', ')}${caseModel?' ('+esc(caseModel)+')':''}. Можно выдавать без сборки.</div>`;
-  return `<div class="hint" style="background:rgba(214,69,69,.12)">⚙️ Готовой заготовки под такую конфигурацию нет — нужно <b>собрать с нуля</b> (проверь комплектующие и корпус по цветам).</div>`}
+  const want=blankUps(ups);const all=(S.blanks||[]).filter(b=>b.status==='ready'&&b.kitId===kit.id);
+  const okCase=b=>!caseModel||!b.caseModel||b.caseModel===caseModel;
+  const rb=all.filter(b=>okCase(b)&&blankUps(b.upgrades)===want);
+  if(rb.length)return `<div class="hint" style="background:rgba(31,157,85,.14)">✅ <b>Готов прямо сейчас</b> — заготовка ${rb.map(blankName).join(', ')}${rb[0].caseModel?' ('+esc(rb[0].caseModel)+')':''}. Можно выдавать без сборки.</div>`;
+  const sameCfg=all.filter(b=>blankUps(b.upgrades)===want);
+  if(sameCfg.length&&caseModel)return `<div class="hint" style="background:rgba(230,160,30,.18)">🟡 Заготовка под эту конфигурацию есть (${sameCfg.map(b=>blankName(b)+' · '+esc(b.caseModel||'корпус не указан')).join(', ')}), но в другом корпусе. Выбранный корпус ${esc(caseModel)}: ${caseQty(caseModel)>0?'есть на складе — можно переставить/пересобрать':'на складе нет'}.</div>`;
+  const near=all.length?` Готовые заготовки этого комплекта с другой конфигурацией: ${all.map(b=>blankName(b)).join(', ')}.`:'';
+  return `<div class="hint" style="background:rgba(214,69,69,.12)">⚙️ Готовой заготовки именно под такие апгрейды нет — нужно <b>собрать с нуля</b>.${near} Зелёный корпус значит только «корпус есть на складе», а не «ПК готов».</div>`}
 function caseChips(sel){return `<div class="checks">${CASES.map(c=>{const q=caseQty(c);return `<button type="button" class="chip" data-act="calcCase" data-c="${esc(c)}" aria-pressed="${sel===c}" style="${avStyle(q)}">${esc(c)} · ${q>0?q+' шт':'нет'}</button>`}).join('')}</div>`}
 function upGroupsHtml(sel,attr,kit){
   const groups=UP_GROUPS.map(g=>[g,S.upgrades.filter(u=>(u.group||'Прочее')===g&&(upFits(u,kit)||sel.includes(u.id))).sort((a,b)=>(+a.order||0)-(+b.order||0))]).filter(x=>x[1].length);
