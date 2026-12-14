@@ -717,7 +717,7 @@ const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь р�
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
  admin:['dash','orders','alm','pre','notes','avail','stock','build','money','exp','tasks','team','calc','mchat','inc','chat','courier'],
- manager:['notes','orders','alm','pre','calc','avail','stock','mchat','pay','tasks','build','inc','sched'],
+ manager:['notes','orders','pre','calc','avail','stock','mchat','pay','tasks','build','inc','sched'],
  builder:['build','alm','bpay','inc','sched'],
  courier:['courier','alm','sched']};
 
@@ -3061,7 +3061,7 @@ VIEW.alm=()=>{
   <div class="chips">${days.map(([k,t0])=>`<button class="chip" data-act="almDay" data-v="${k}" aria-pressed="${ALM.day===k}">${t0} · ${cnt(k)}</button>`).join('')}</div>
   <form class="almadd" data-form="almAdd"><input class="inp" id="almNum" name="num" data-keep inputmode="text" placeholder="№ заказа или телефон — добавить в план (можно выполненный, для замены)" autocomplete="off"><button class="btn" type="submit">+ Добавить</button></form>
   <div class="chips"><button class="chip" data-act="almCustom">➕ Возврат / обмен / своя задача</button></div>
-  <div class="chips"><button class="chip" data-act="almDepot">🏢 Старт: ${esc((ALM.depot||ALM_DEPOT_DEF).label||'своя точка')}</button><button class="chip" data-act="almMode" aria-pressed="${!man}">📋 Авто-список всех заказов</button>${C.stops.length?'<button class="chip" data-act="almClear">🗑 Очистить план</button>':''}</div>
+  <div class="chips"><button class="chip" data-act="almDepot">🏢 Старт: ${esc((ALM.depot||ALM_DEPOT_DEF).label||'своя точка')}</button><button class="chip" data-act="almMode" aria-pressed="${!man}">📋 Авто-список всех заказов</button><button class="chip" data-act="almClear">🗑 Очистить</button></div>
   ${man&&!C.stops.length?'<div class="panel empty">План пустой. Впиши номера заказов выше — они появятся здесь и на карте.</div>':''}
   <div class="eyebrow" style="margin-top:10px">Кто на смене</div>
   <div class="chips">${mem.map(m=>`<button class="chip" data-act="almCour" data-v="${esc(m.id)}" aria-pressed="${sel.includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>
