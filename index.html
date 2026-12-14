@@ -2377,6 +2377,9 @@ async function warrantyCanvas(o){
   // specs
   const k=kitOf(o.kitId);const ups=(o.upgrades||[]).map(upOf).filter(Boolean);
   let specs=k&&!k.custom?specLines(k,ups).filter(([a])=>a&&a!=='Подарок').map(([a,b])=>[a,b]):String(o.notes?.[0]?.t||o.product||'').split('\n').filter(Boolean).map(l=>{const i=l.indexOf(':');return i>0&&i<22?[l.slice(0,i).trim(),l.slice(i+1).trim()]:['',l]});
+  {const BR=/\b(Kingston|Fury|Beast|HyperX|Crucial|Ballistix|Corsair|Vengeance|Samsung|Patriot|Viper|A-?DATA|XPG|Lexar|G\.?\s?Skill|Trident|Ripjaws|Netac|Kingmax|TeamGroup|Team|T-?Force|Hikvision|Apacer|Goodram|Silicon\s?Power|GeIL|Micron|Hynix|Gigabyte|Aorus|Eagle|Windforce|MSI|Ventus|Gaming\s?X|ASUS|TUF|Dual|Prime|Palit|Gainward|Zotac|Inno3D|KFA2|Colorful|Sapphire|PowerColor|XFX|ASRock|PNY|Pegasus|StormX|Twin\s?Edge|Phoenix|Pulse|Mech|Challenger|Shadow)\b/gi;
+    const strip=v=>String(v||'').replace(BR,'').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(/^[\s,;:·-]+|[\s,;:·-]+$/g,'').trim();
+    specs=specs.map(r=>/озу|оператив|памят|видеокарт|gpu|ddr/i.test(r[0]||'')?[r[0],strip(r[1])||r[1]]:r)}
   if(o.caseModel&&!specs.some(r=>r[0]==='Корпус'))specs.push(['Корпус',o.caseModel]);else specs=specs.map(r=>r[0]==='Корпус'&&o.caseModel?['Корпус',o.caseModel]:r);
   const gifts=[...((k?.specs||[]).filter(r=>r[0]==='Подарок').map(r=>r[1])),...(o.gifts||[])];if(gifts.length)specs.push(['Подарки',gifts.join(', ')]);
   const perNote=(o.notes||[]).map(n=>n.t).find(t=>/^Своя периферия/.test(t||''));if(perNote)specs.push(['Периферия',perNote.replace(/^Своя периферия:\s*/,'')]);
