@@ -963,6 +963,11 @@ const DATA_PATCHES=[
    if(!await put(doc('upgrades/dn-per-gazel-25'),{group:'Периферия',name:'Без периферии',order:1.07,price:-25000,priceInst:null,requires:'Клавиатура',kits:[id]})||!await put(doc('costs/up_dn-per-gazel-25'),{cost:-25000,at:Date.now()}))return false;
    const m=S.upgrades.find(x=>x.id==='dn-mon-45');if(m&&Array.isArray(m.kits)&&!m.kits.includes(id)&&!await upd(doc('upgrades/dn-mon-45'),{kits:[...m.kits,id]}))return false;
    return true}},
+ {id:'gazel-pc-535-2026-12-14',label:'Газель Айда ПК: 535 000 / 629 000',run:async()=>{if(!S.loaded.has('kits'))return false;
+   const g=S.kits.filter(k=>!k.custom&&/газел|gazel/i.test(String(k.name||'')+' '+String(k.family||''))&&!(k.specs||[]).some(r=>r[0]==='Клавиатура'||r[0]==='Монитор'));
+   if(g.length!==1){setTimeout(()=>toast('Газель Айда ПК: комплект не найден или не один ('+g.length+')'),3000);return true}
+   const k=g[0];if(+k.price===535000&&+k.priceKaspi===629000)return true;
+   return await upd(doc('kits/'+k.id),{price:535000,priceKaspi:629000})}},
  {id:'o1728-to-09-12-2026-12-10',label:'№1728 заказан 09.12 в 23:10 — дата продажи 09.12',run:async()=>{if(!S.loaded.has('orders'))return false;
    const m=S.orders.filter(o=>String(o.num)==='1728'&&o.stage!=='cancelled');if(m.length!==1)return m.length===0;const o=m[0];if(saleDay(o)==='2026-12-09')return true;
    return await upd(doc('orders/'+o.id),{soldDate:'2026-12-09',history:hist(o,'Дата продажи → 09.12 (заказан 23:10)')})}}
