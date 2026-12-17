@@ -1083,6 +1083,13 @@ async function deductKit(k,mode,caseModel,label){
   const miss=kitGaps(k).filter(n=>!done.has(n));
   if(miss.length){toast('⚠️ Не списано: '+miss.join(', '));try{sysChat(`⚠️ ${label||'Списание'}: не списано со склада — ${miss.join(', ')}. Добавьте в состав комплекта «${(k&&k.name)||''}»`)}catch(e){}}
   return miss}
+async function restoreKit(k,mode,caseModel){
+  for(const it of ((k&&k.items)||[])){const st=S.stock.find(x=>x.id===it.sku);if(!st)continue;
+    if((mode==='comp'&&!isComp(st))||(mode==='peri'&&isComp(st)))continue;
+    await upd(doc('stock/'+st.id),{qty:(+st.qty||0)+(+it.qty||1)})}
+  const inKit=((k&&k.items)||[]).some(it=>partOf(S.stock.find(x=>x.id===it.sku))==='корпус');
+  if(!inKit&&caseModel){const cm=String(caseModel).toLowerCase();const st=S.stock.find(x=>partOf(x)==='корпус'&&String(x.name||'').toLowerCase().includes(cm));
+    if(st)await upd(doc('stock/'+st.id),{qty:(+st.qty||0)+1})}}
 const DEC_PLAN={'2026-12-04':6,'2026-12-05':6,'2026-12-06':6,'2026-12-07':6,'2026-12-08':6,'2026-12-09':8,'2026-12-10':8,'2026-12-11':8,'2026-12-12':12,'2026-12-13':12,'2026-12-14':12,'2026-12-15':12,'2026-12-16':12,'2026-12-17':12,'2026-12-18':12,'2026-12-19':12,'2026-12-20':12,'2026-12-21':12,'2026-12-22':12,'2026-12-23':12,'2026-12-24':12,'2026-12-25':20,'2026-12-26':20,'2026-12-27':20,'2026-12-28':20,'2026-12-29':20,'2026-12-30':20,'2026-12-31':20,'2027-01-01':6};
 let planBusy=false;
 async function seedDecPlan(){if(planBusy||!S.isAdmin||!S.ready||!S.plan)return;try{if(localStorage.getItem('teb.seed.decplan3')==='1')return}catch(e){}
@@ -1827,10 +1834,12 @@ VIEW.build=()=>{
 const SETUP_TIPS={bios:'Скачать последний BIOS с сайта производителя платы и прошить с флешки',windows:'Чистая установка, все обновления Windows Update',office:'Office, браузер, архиватор; Steam / Discord — по запросу клиента',activation:'Проверить в «Параметры → Активация» и в Word',drivers:'Видеокарта (NVIDIA / AMD), чипсет, звук, сеть, Wi-Fi'};
 function btrack(o,big){const i=BTRACK.findIndex(([s])=>s===o.stage);const cur=o.stage==='queue'?-1:(['shipped','delivered','packed'].includes(o.stage)?5:i);
   return `<div class="btrack ${big?'big':''}">${BTRACK.map(([s,t],n)=>`<div class="bt ${n<cur?'done':n===cur?'on':''}"><i>${n<cur?'✓':n+1}</i>${big?`<span>${t}</span>`:''}</div>`).join('')}</div>`}
+const PREV_ST={assembly:['queue','Возвращён в очередь','Вернуть в очередь'],setup:['assembly','Откат: назад на сборку','Назад на сборку'],test:['setup','Откат: назад на настройку','Назад на настройку'],pack:['test','Откат: назад на стресс-тест','Назад на стресс-тест'],packed:['pack','Откат: назад на упаковку','Вернуть на упаковку']};
+const backBtn=o=>`<button class="btn block" style="min-height:44px;margin-top:6px" data-act="prevStage" data-id="${esc(o.id)}">↩ ${PREV_ST[o.stage]?PREV_ST[o.stage][2]:'Откатить назад'}</button>`;
 function buildPanel(o,canBuild){
   if(o.stage==='queue')return `<div class="bpanel"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small muted">${o.builderId?`Назначен: <b>${esc(nameOf(o.builderId))}</b>. Нажмите «Начал сборку», когда приступите.`:'Ждёт, пока старший сборщик назначит.'}</div>${(canBuild||canAssign())&&(readyBlanks().length||readyComps().length)?`<button class="btn block" style="min-height:46px" data-act="pickBlank" data-id="${esc(o.id)}">📦 Взять из заготовок / готовых · ${readyBlanks().length+readyComps().reduce((a,x)=>a+(+x.qty||0),0)}</button>`:''}${canBuild&&o.builderId?`<button class="btn ${S.f.qd===o.id?'good':''} block" style="min-height:46px" data-act="quickDone" data-id="${esc(o.id)}">${S.f.qd===o.id?'Точно готово? Нажмите ещё раз':'✓ Готово — собран, настроен, упакован'}</button>`:''}</div>`;
   const pickBtn=(canBuild||canAssign())&&(readyBlanks().length||readyComps().length)?`<button class="btn block" style="min-height:46px;margin-bottom:8px" data-act="pickBlank" data-id="${esc(o.id)}">📦 Взять из заготовок / готовых · ${readyBlanks().length+readyComps().reduce((a,x)=>a+(+x.qty||0),0)}</button>`:'';
-  if(!IN_BUILD.includes(o.stage))return o.builtAt?`<div class="bpanel done"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small">Выполнено ${fmtDT(o.builtAt)} · ${esc(nameOf(o.builtBy||o.builderId))}</div></div>`:'';
+  if(!IN_BUILD.includes(o.stage))return o.builtAt?`<div class="bpanel done"><div class="eyebrow">Этапы сборки</div>${btrack(o,true)}<div class="small">Выполнено ${fmtDT(o.builtAt)} · ${esc(nameOf(o.builtBy||o.builderId))}</div>${canBuild&&o.stage==='packed'?backBtn(o):''}</div>`:'';
   const P=stageProgress(o);const [,,desc]=STAGE_LIST[o.stage];const ti=BTRACK.findIndex(([s])=>s===o.stage);const next=BTRACK[ti+1];
   const media=(o.media||[]).length;const ok=P.done>=P.need;
   return `<div class="bpanel">
@@ -1844,6 +1853,7 @@ function buildPanel(o,canBuild){
    ${o.stage==='pack'?`<div class="hint">📦 ${esc([o.client,o.phone].filter(Boolean).join(' · '))}<br>${esc(deliveryLine(o))} → ${esc([o.city,o.address].filter(Boolean).join(', '))}</div>`:''}
    ${canBuild?`<button class="btn ${ok?'good':'primary'} block bnext" style="min-height:54px" data-act="nextStage" data-id="${esc(o.id)}" ${ok?'':'disabled'}>${ok?(next[0]==='packed'?'Выполнено ✓':'Готово → '+next[1]):`Осталось отметить: ${P.need-P.done}`}</button>`:''}
    ${canBuild&&o.builderId?`<button class="btn ${S.f.qd===o.id?'good':''} block" style="min-height:46px" data-act="quickDone" data-id="${esc(o.id)}">${S.f.qd===o.id?'Точно готово? Нажмите ещё раз':'✓ Готово — собран, настроен, упакован'}</button>`:''}
+   ${canBuild?backBtn(o):''}
    </div></div>`;
 }
 
@@ -1868,12 +1878,13 @@ function bcard(o){const P=stageProgress(o);const st=o.stage==='queue'?'Ждёт 
    <div class="bfoot"><span>${esc(o.city||'')}</span><span>на этапе ${ago(o.stageAt||o.createdAt)}</span></div></button>`}
 /* ---------- Заготовки: ПК, собранные заранее, без клиента. Хранятся в stock с kind:'blank', номер З-1, З-2… ---------- */
 const blankName=b=>'З-'+(b.n||'?');
+const canEditBlank=()=>S.isAdmin||role()==='builder'||canAssign();
 const nextBlankN=()=>Math.max(0,...(S.blanks||[]).map(b=>+b.n||0))+1;
 const blankDesc=b=>[b.product||kitOf(b.kitId)?.name,b.caseModel,(b.upgrades||[]).map(id=>upOf(id)?.name).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
 const readyBlanks=()=>(S.blanks||[]).filter(b=>b.status==='ready');
 function blanksSection(){const list=(S.blanks||[]).filter(b=>b.status!=='used');const ready=list.filter(b=>b.status==='ready').length;
   return `<div class="section-h"><h2>Заготовки</h2><span class="spacer"></span><span class="muted small num">${ready} готово</span><button class="btn sm primary" data-act="newBlank">+ Заготовка</button></div>
-  <div class="list">${list.length?list.map(b=>`<div class="row" style="cursor:default"><div class="main"><div class="t1"><span class="num">${esc(blankName(b))}</span><span class="pill ${b.status==='ready'?'good':'accent'}">${b.status==='ready'?'готова':'в сборке'}</span></div><div class="t2">${esc(blankDesc(b))}${b.note?' · '+esc(b.note):''}</div></div><div class="side">${esc(nameOf(b.builtBy||b.builderId))}<div>${ago(b.readyAt||b.createdAt)}</div></div>${b.status!=='ready'&&(b.builderId===whoId()||S.isAdmin||canAssign())?`<button class="btn sm good" data-act="blankReady" data-id="${esc(b.id)}">Готова</button>`:''}${S.isAdmin?`<button class="btn sm" data-act="delBlank" data-id="${esc(b.id)}" aria-label="Удалить заготовку">✕</button>`:''}</div>`).join(''):'<div class="empty">Заготовок нет. Соберите ПК заранее и нажмите «+ Заготовка» — ему присвоится свой номер.</div>'}</div>`}
+  <div class="list">${list.length?list.map(b=>`<div class="row" style="cursor:default"><div class="main"><div class="t1"><span class="num">${esc(blankName(b))}</span><span class="pill ${b.status==='ready'?'good':'accent'}">${b.status==='ready'?'готова':'в сборке'}</span></div><div class="t2">${esc(blankDesc(b))}${b.note?' · '+esc(b.note):''}</div></div><div class="side">${esc(nameOf(b.builtBy||b.builderId))}<div>${ago(b.readyAt||b.createdAt)}</div></div>${b.status!=='ready'&&(b.builderId===whoId()||S.isAdmin||canAssign())?`<button class="btn sm good" data-act="blankReady" data-id="${esc(b.id)}">Готова</button>`:''}${canEditBlank()?`<button class="btn sm" data-act="editBlank" data-id="${esc(b.id)}" aria-label="Изменить заготовку">✎</button><button class="btn sm" data-act="delBlank" data-id="${esc(b.id)}" aria-label="Удалить заготовку">✕</button>`:''}</div>`).join(''):'<div class="empty">Заготовок нет. Соберите ПК заранее и нажмите «+ Заготовка» — ему присвоится свой номер.</div>'}</div>`}
 function buildBuilderView(){
   const me=bMe();const mm=S.team.find(m=>m.id===me);const lead=canAssign();
   if(!me)return `<div class="panel empty">${S.isAdmin?'Добавьте сборщиков в «Команде».':'Ваш аккаунт ещё не привязан к сотруднику — попросите администратора.'}</div>`;
@@ -2748,6 +2759,16 @@ SHEET.blankForm=()=>{const ks=kitsSorted().filter(k=>!k.custom);const k0=ks.find
    <div class="field"><div class="checks"><label class="check"><input type="checkbox" name="noDeduct">Без списания со склада (отдельная заготовка)</label></div><span class="muted small">По умолчанию комплектующие списываются со склада по составу комплекта.</span></div>
    <div class="field"><label for="bf-n">Примечание</label><input class="inp" id="bf-n" name="note" placeholder="необязательно"></div>
    <div class="btns"><button class="btn primary" type="submit" style="flex:1">Создать и начать сборку</button></div></form>`};
+SHEET.blankEdit=id=>{const b=(S.blanks||[]).find(x=>x.id===id);if(!b)return null;
+  const ks=kitsSorted().filter(k=>!k.custom);const cur=kitOf(b.kitId);if(cur&&!ks.includes(cur))ks.unshift(cur);const k0=cur||ks[0];
+  const cs=[...CASES,...CASES_MORE];if(b.caseModel&&!cs.includes(b.caseModel))cs.push(b.caseModel);
+  return `${head('Изменить '+esc(blankName(b)),'Склад не пересчитывается — правятся только данные заготовки')}<form class="form" data-form="blankEdit" data-id="${esc(b.id)}">
+   <div class="field"><label for="be-k">Комплект</label><select class="inp" id="be-k" name="kitId">${ks.map(k=>`<option value="${esc(k.id)}" ${k===k0?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div>
+   <div class="field"><label for="be-c">Корпус</label><select class="inp" id="be-c" name="color"><option value="">— не указан —</option>${cs.map(c=>`<option value="${esc(c)}" ${c===b.caseModel?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+   <div class="field"><label>Апгрейды</label>${upGroupsHtml(b.upgrades||[],'name="up"',k0)}</div>
+   <div class="field"><label>Статус</label><div class="checks"><label class="check"><input type="radio" name="status" value="building" ${b.status!=='ready'?'checked':''}>в сборке</label><label class="check"><input type="radio" name="status" value="ready" ${b.status==='ready'?'checked':''}>готова</label></div></div>
+   <div class="field"><label for="be-n">Примечание</label><input class="inp" id="be-n" name="note" value="${esc(b.note||'')}" placeholder="необязательно"></div>
+   <div class="btns"><button class="btn primary" type="submit" style="flex:1">Сохранить</button></div></form>`};
 SHEET.pickBlank=id=>{const o=S.orders.find(x=>x.id===id);if(!o)return null;const sel=S.f.pickB;
   const ready=readyBlanks().sort((a,b)=>((b.kitId===o.kitId)-(a.kitId===o.kitId))||((b.caseModel===o.caseModel)-(a.caseModel===o.caseModel))||(a.n-b.n));
   const kn=tr(kitOf(o.kitId)?.family||kitOf(o.kitId)?.name||o.product).split(' ')[0];
@@ -3377,6 +3398,11 @@ ACT.nextStage=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const
   const nx={assembly:['setup','Собрал → настройка'],setup:['test','Настроил → стресс-тест'],test:['pack','Тест пройден → упаковка']}[o.stage];
   if(o.stage==='pack')return ACT.packed(d);if(!nx)return;
   if(await upd(doc('orders/'+o.id),{stage:nx[0],stageAt:Date.now(),history:hist(o,nx[1])}))toast(nx[1])};
+ACT.prevStage=async(d,el)=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const pv=PREV_ST[o.stage];if(!pv)return;
+  if(el&&el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно откатить?';clearTimeout(ACT._pbT);ACT._pbT=setTimeout(()=>{try{el.dataset.sure='';el.textContent='↩ '+pv[2]}catch(e){}},4000);return}
+  const patch={stage:pv[0],stageAt:Date.now(),history:hist(o,pv[1]+' ('+nameOf(whoId())+')')};
+  if(o.stage==='packed'){patch.builtAt=null;patch.builtBy=null;if(o.courier&&o.courier.status==='wait')patch.courier={...o.courier,status:null}}
+  if(await upd(doc('orders/'+o.id),patch)){toast(pv[1]);sysChat(`↩ №${o.num||''}: ${pv[1].toLowerCase()} (${nameOf(whoId())})`)}};
 ACT.chkAll=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const P=stageProgress(o);if(!P||P.field!==d.f)return;const cur=o[d.f]||{};const all=P.items.every(([k])=>cur[k]);
   const v={};if(!all)P.items.forEach(([k])=>v[k]=true);o[d.f]=v;schedulePaint();await upd(doc('orders/'+o.id),{[d.f]:v})};
 ACT.quickDone=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(S.f.qd!==o.id){S.f.qd=o.id;clearTimeout(ACT._qdT);ACT._qdT=setTimeout(()=>{S.f.qd=null;schedulePaint()},5000);return schedulePaint()}
@@ -3395,6 +3421,7 @@ ACT.incStatus=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;
   if(await upd(doc('incidents/'+i.id),{status:d.v,lastAt:Date.now()}))await col('incidents/'+i.id+'/msgs').add({at:Date.now(),sys:true,text:`${nameOf(whoId())}: статус «${INC_ST[d.v][0]}»`}).catch(()=>{})};
 ACT.qty=async d=>{if(!S.isAdmin)return;const s=S.stock.find(x=>x.id===d.id);if(!s)return;await upd(doc('stock/'+s.id),{qty:(+s.qty||0)+(+d.d)})};
 ACT.newBlank=()=>openSheet('blankForm');
+ACT.editBlank=d=>openSheet('blankEdit',d.id);
 ACT.blankReady=async d=>{const b=(S.blanks||[]).find(x=>x.id===d.id);if(!b)return;if(await upd(doc('stock/'+b.id),{status:'ready',readyAt:Date.now(),builtBy:b.builderId||whoId()})){toast(blankName(b)+' готова');sysChat(`✅ Заготовка ${blankName(b)} готова (${nameOf(b.builderId)})`)}};
 ACT.unuseBlank=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;const o=S.orders.find(x=>x.id===d.id);if(!o||!o.blankId)return;
   if(el&&el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно вернуть?';return}
@@ -3409,7 +3436,12 @@ ACT.exportOrders=()=>{if(!S.isAdmin||S.viewAs)return;
     return [o.num,saleDay(o),o.kaspiNum,o.client,o.phone,o.product||kitOf(o.kitId)?.name,o.city,(()=>{try{return deliveryLine(o)}catch(e){return o.delivery||''}})(),PAY[o.payType]||o.payType,o.amount,o.paid,o.prepaid,due,o.stage,c.status,c.paidAmount,c.handedMethod,o.blankNum,o.stockDeducted?'да':'',o.payProof?.kind||'',o.payProof?(o.payProof.kind==='kaspi'?o.payProof.ref:o.payProof.kind==='terminal'?(o.payProof.at?new Date(o.payProof.at).toISOString():''):'ок'):''].map(q).join(';')});
   const csv='\ufeff'+H.join(';')+'\n'+rows.join('\n');
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='teb-orders-'+dayKey(Date.now())+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Скачано заказов: '+rows.length)};
-ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}try{await doc('stock/'+d.id).delete();toast('Заготовка удалена')}catch(e){toast(errText(e))}};
+ACT.delBlank=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно?';return}
+  const b=(S.blanks||[]).find(x=>x.id===d.id);
+  try{await doc('stock/'+d.id).delete();let back=false;
+    if(b&&b.stockDeducted&&b.status!=='ready'){const k=kitOf(b.kitId);if(k){await restoreKit(k,'comp',b.caseModel);back=true}}
+    toast((b?blankName(b)+' удалена':'Заготовка удалена')+(back?', склад возвращён':''));
+    if(b)sysChat(`🗑 ${nameOf(whoId())} удалил(а) заготовку ${blankName(b)}${back?' (комплектующие возвращены на склад)':''}`)}catch(e){toast(errText(e))}};
 ACT.pickBlank=d=>{S.f.pickB=null;openSheet('pickBlank',d.id)};
 ACT.selBlank=d=>{const l=document.getElementById('pbList');const st=l?l.scrollTop:0;S.f.pickB=d.v;paintSheet();const l2=document.getElementById('pbList');if(l2)l2.scrollTop=st};
 ACT.useBlank=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;
@@ -4068,6 +4100,11 @@ FORM.blank=async fd=>{const k=kitOf(fd.get('kitId'));const n=nextBlankN();const 
   const noDed=!!fd.get('noDeduct');let deducted=false;if(!noDed&&k){await deductKit(k,'comp',fd.get('color'),'Заготовка З-'+n);deducted=true}
   const ok=await put(col('stock').doc(),{kind:'blank',n,kitId:k?.id||null,product:k?.name||'',caseModel:fd.get('color')||'',upgrades:fd.getAll('up'),note:String(fd.get('note')||'').trim(),status:'building',builderId:me,createdAt:Date.now(),stockDeducted:deducted,noDeduct:noDed});
   if(ok){closeSheet();toast('Заготовка З-'+n+' создана'+(deducted?', склад списан':noDed?', без списания':''));sysChat(`🧩 ${nameOf(me)} собирает заготовку З-${n} (${k?.name||''})`)}};
+FORM.blankEdit=async(fd,f)=>{const b=(S.blanks||[]).find(x=>x.id===f.dataset.id);if(!b)return;const k=kitOf(fd.get('kitId'));const st=fd.get('status')==='ready'?'ready':'building';
+  const data={kitId:k?.id||null,product:k?.name||b.product||'',caseModel:fd.get('color')||'',upgrades:fd.getAll('up'),note:String(fd.get('note')||'').trim(),status:st};
+  if(st==='ready'&&b.status!=='ready'){data.readyAt=Date.now();data.builtBy=b.builderId||whoId()}
+  if(st==='building'&&b.status==='ready'){data.readyAt=null;data.builtBy=null}
+  if(await upd(doc('stock/'+b.id),data)){closeSheet();toast(blankName(b)+' обновлена');sysChat(`✏️ ${nameOf(whoId())} изменил(а) заготовку ${blankName(b)}${st!==b.status?(st==='ready'?' · теперь готова':' · снова в сборке'):''}`)}};
 FORM.stock=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||'').trim(),cat:(fd.get('cat')||'').trim(),qty:num(fd.get('qty'))||0,min:num(fd.get('min'))||0};
   const ref=id?doc('stock/'+id):col('stock').doc();
   const ok=id?await upd(ref,data):await put(ref,data);if(ok&&S.isAdmin&&num(fd.get('cost'))!=null)await saveCost('stock_'+ref.id,num(fd.get('cost')));if(ok){closeSheet();toast('Склад обновлён')}};
