@@ -1220,7 +1220,7 @@ function dayStats(k){
   const d=S.days[k]||{};
   const os=S.orders.filter(o=>o.stage!=='cancelled'&&saleDay(o)===k);
   const mSum=os.reduce((a,o)=>a+(S.margins[o.id]?.margin!=null?+S.margins[o.id].margin:(suggestMargin(o)||0)),0);
-  const exp=S.expenses.filter(e=>e.date===k).reduce((a,e)=>a+(+e.amount||0),0);
+  const exp=S.expenses.filter(e=>e.date===k&&e.kind!=='deduct').reduce((a,e)=>a+(+e.amount||0),0);
   const orders=d.orders!=null?+d.orders:os.length;
   const margin=d.margin!=null?+d.margin:mSum;
   const adUsd=+d.adUsd||0, msgs=+d.msgs||0, ad=adUsd*rate(), other=(+d.other||0)+exp;
@@ -2092,6 +2092,13 @@ function payAdminForms(){const t=todayKey();const P=periodOf(t,+S.config.startDa
    <form class="panel form" data-form="planDays"><div class="section-h"><h2>План по дням</h2><span class="spacer"></span><span class="muted small">из таблицы, можно править</span></div>
     <div class="tbl"><table><thead><tr><th>Дата</th><th>План</th><th>Факт (из таблицы)</th></tr></thead><tbody>${keys.map(k=>`<tr><td>${fmtDay(k)}</td><td><input class="inp num" style="min-height:34px;padding:4px 8px;width:80px" name="p_${k}" value="${esc(S.plan[k]?.plan??'')}"></td><td><input class="inp num" style="min-height:34px;padding:4px 8px;width:80px" name="f_${k}" value="${esc(S.plan[k]?.fact??'')}"></td></tr>`).join('')}</tbody></table></div>
     <button class="btn primary" type="submit">Сохранить план</button></form>`}
+function payHistory(mid,mm){if(!S.isAdmin||S.viewAs)return '';
+  const open=PAY_OPEN.find(o=>o.re.test(String(mm.name||'').trim()));
+  const ops=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус'||e.kind==='deduct')).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
+  const rows=ops.map(e=>{const d=e.kind==='deduct';return `<button class="row" data-act="editPay" data-id="${esc(e.id)}"><div class="main"><div class="t1">${d?'Удержание':esc(e.cat==='Бонус'?'Бонус':'Выдача')}</div><div class="t2">${esc(fmtDay(e.date))}${e.note?' · '+esc(e.note):''}</div></div><div class="side"><div class="num" style="color:var(${d?'--bad,#e5484d':'--fg'})">${d?'−':''}${money(+e.amount||0)}</div></div></button>`}).join('');
+  const base=open?`<div class="muted small">До ${esc(fmtDay(open.asOf))}: ${esc(open.note)}</div>`:'';
+  return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>История выдач и удержаний</h2></div>${base}
+   <div class="list">${rows||'<div class="muted small">Операций пока нет.</div>'}</div></div>`}
 VIEW.pay=()=>{
   const adm=S.isAdmin&&!S.viewAs;const t=todayKey();const sd=+S.config.startDay||5;const P=periodOf(t,sd);
   const mgrs=S.team.filter(m=>m.role==='manager'&&m.active!==false);
@@ -2107,17 +2114,18 @@ VIEW.pay=()=>{
   const board=mgrs.map(m=>({m,today:portalSales(t).filter(o=>soldBy(o)===m.id).length,month:past.reduce((a,k)=>a+portalSales(k).filter(o=>soldBy(o)===m.id).length,0)})).sort((a,b)=>b.month-a.month||b.today-a.today);
   const medal=i=>['🥇','🥈','🥉'][i]||'';
   const balCard=(()=>{const open=PAY_OPEN.find(o=>o.re.test(String(mm.name||'').trim()));
-    let earned,paid,line;
+    let earned,paid,line,ded=0;
     if(open){const ks=keysBetween(open.asOf,t).slice(1);earned=ks.reduce((a,k)=>a+payDay(mid,k).total,0);
       paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>open.asOf).reduce((a,e)=>a+(+e.amount||0),0);
-      earned+=open.amount;
-      line=`Баланс на ${fmtDay(open.asOf)}: ${money(open.amount)} (${open.note}) · заработано после: ${money(earned-open.amount)} · выдано после: ${money(paid)}`}
+      earned+=open.amount;ded=S.expenses.filter(e=>e.memberId===mid&&e.kind==='deduct'&&e.date>open.asOf).reduce((a,e)=>a+(+e.amount||0),0);
+      line=`Баланс на ${fmtDay(open.asOf)}: ${money(open.amount)} (${open.note}) · заработано после: ${money(earned-open.amount)} · выдано после: ${money(paid)}${ded?` · удержано: ${money(ded)}`:''}`}
     else{const allKeys=keysBetween(payStart(),t);earned=allKeys.reduce((a,k)=>a+payDay(mid,k).total,0);
       paid=S.expenses.filter(e=>e.memberId===mid&&(e.cat==='Зарплата'||e.cat==='Бонус')&&e.date>=payStart()).reduce((a,e)=>a+(+e.amount||0),0);
       const prev=earned-month;
-      line=`Заработано с ${fmtDay(payStart())}: ${money(earned)} (прошлые периоды ${money(prev)} + этот ${money(month)}) · выдано (расходы «Зарплата»/«Бонус»): ${money(paid)}`}
-    const bal=earned-paid;
-    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>К выплате сейчас</h2><span class="spacer"></span>${adm?`<button class="btn sm" data-act="payOut" data-m="${esc(mid)}">${icon('plus')}Записать выдачу</button>`:''}</div>
+      ded=S.expenses.filter(e=>e.memberId===mid&&e.kind==='deduct'&&e.date>=payStart()).reduce((a,e)=>a+(+e.amount||0),0);
+      line=`Заработано с ${fmtDay(payStart())}: ${money(earned)} (прошлые периоды ${money(prev)} + этот ${money(month)}) · выдано (расходы «Зарплата»/«Бонус»): ${money(paid)}${ded?` · удержано: ${money(ded)}`:''}`}
+    const bal=earned-paid-ded;
+    return `<div class="panel" style="display:flex;flex-direction:column;gap:6px"><div class="section-h"><h2>К выплате сейчас</h2><span class="spacer"></span>${adm?`<button class="btn sm" data-act="payDeduct" data-m="${esc(mid)}">Удержать</button><button class="btn sm" data-act="payOut" data-m="${esc(mid)}">${icon('plus')}Записать выдачу</button>`:''}</div>
      <div class="total-v num"${bal<0?' style="color:var(--bad,#e5484d)"':''}>${money(bal)}</div>
      ${bal<0?'<div class="muted small">Минус — выдан аванс: он гасится новыми заработанными днями.</div>':''}
      <div class="muted small">${line}</div></div>`})();
@@ -2125,6 +2133,7 @@ VIEW.pay=()=>{
    ${pick?`${!adm?'<span class="muted small">просмотр как:</span>':''}<div class="chips">${mgrs.map(m=>`<button class="chip" data-act="payWho" data-v="${esc(m.id)}" aria-pressed="${m.id===mid}">${esc(m.name)}</button>`).join('')}</div>`:''}</div>
   <div class="desk2"><div>
   ${balCard}
+  ${payHistory(mid,mm)}
   <div class="total">
     <div class="eyebrow">${adm?esc(mm.name)+' · ':''}заработано за ${fmtDay(P.s)} — ${fmtDay(P.e)}</div>
     <div class="total-v num">${money(month)}</div>
@@ -2277,7 +2286,7 @@ VIEW.money=()=>{
   const isMonth=R.p==='month';const MP=periodSum(t);
   const P={rows:C.rows,need:isMonth?MP.need:0,p:{s:R.s,e:R.e}};
   const rows=C.rows.filter(r=>r.k<=t);
-  const exps=S.expenses.filter(e=>e.date>=R.s&&e.date<=R.e);
+  const exps=S.expenses.filter(e=>e.date>=R.s&&e.date<=R.e&&e.kind!=='deduct');
   const cpl=C.msgs?C.adUsd/C.msgs:0,pcpl=PR.msgs?PR.adUsd/PR.msgs:0;const conv=C.msgs?C.orders/C.msgs*100:0;
   const presets=[['today','Сегодня'],['yday','Вчера'],['d7','7 дней'],['d30','30 дней'],['month','Этот месяц'],['prev','Прошлый месяц'],['custom','Свой период']];
   const cmpName={today:'вчера',yday:'позавчера',d7:'пред. 7 дней',d30:'пред. 30 дней',month:'прошлый месяц',prev:'позапрошлый месяц',custom:'пред. такой же период'}[R.p];
@@ -2878,6 +2887,14 @@ SHEET.exp=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),cat:'З
    <div class="field"><label for="ef-n">Комментарий</label><input class="inp" id="ef-n" name="note" value="${esc(e.note||'')}"></div>
    <div class="btns"><button class="btn primary" type="submit" style="flex:1">Сохранить</button>${id?`<button class="btn danger" type="button" data-act="delExp" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`};
 
+SHEET.ded=id=>{const e=id?S.expenses.find(x=>x.id===id):{date:todayKey(),kind:'deduct',...(S.f.expPre||{})};if(id&&!e)return null;
+  return `${head(id?'Удержание':'Удержать из зарплаты')}<form class="form" data-form="ded" data-id="${esc(id||'')}">
+   <div class="muted small">Сумма уменьшает «К выплате сейчас». Деньги из кассы не уходят и в расходы компании не попадают.</div>
+   <div class="grid2"><div class="field"><label for="df-d">Дата</label><input class="inp" type="date" id="df-d" name="date" value="${esc(e.date)}"></div>
+   <div class="field"><label for="df-a">Сумма, ₸</label><input class="inp num" id="df-a" name="amount" inputmode="numeric" required value="${esc(e.amount??'')}" ${id?'':'autofocus'}></div></div>
+   <div class="field"><label for="df-m">Сотрудник</label><select class="inp" id="df-m" name="memberId">${S.team.filter(m=>m.active!==false||m.id===e.memberId).map(m=>opt(m.id,m.name,e.memberId)).join('')}</select></div>
+   <div class="field"><label for="df-n">За что</label><input class="inp" id="df-n" name="note" value="${esc(e.note||'')}" placeholder="Например: штраф, аванс из кассы"></div>
+   <div class="btns"><button class="btn primary" type="submit" style="flex:1">Сохранить</button>${id?`<button class="btn danger" type="button" data-act="delExp" data-id="${esc(id)}">Удалить</button>`:''}</div></form>`};
 SHEET.cfg=()=>`${head('Цель и курс')}<form class="form" data-form="cfg">
   <div class="field"><label for="cf-last">Последний внутренний номер заказа</label><input class="inp num" id="cf-last" name="lastOrderNum" inputmode="numeric" value="${esc(S.config.lastOrderNum||'')}"><span class="muted small">Новые заказы получат следующий номер автоматически.</span></div>
   <div class="field"><label for="cf-relay">Адрес пересылки (Google Apps Script)</label><input class="inp" id="cf-relay" name="relayUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.config.relayUrl||'')}"><span class="muted small">Новые заказы уходят отсюда в Meta (покупка) и в Telegram-чат. Пусто — ничего не отправляется.</span>
@@ -3296,6 +3313,8 @@ ACT.noteDel=async d=>{const o=S.orders.find(x=>x.id===d.id);const i=+d.i;if(!o||
   const notes=o.notes.filter((n,j)=>j!==i);
   if(await upd(doc('orders/'+o.id),{notes,history:hist(o,'Примечание удалено')}))relayOrderEdit({...o,notes,id:o.id},'примечание удалено')};
 ACT.payOut=d=>{S.f.expPre={memberId:d.m};openSheet('exp',null)};
+ACT.payDeduct=d=>{S.f.expPre={memberId:d.m};openSheet('ded',null)};
+ACT.editPay=d=>{const e=S.expenses.find(x=>x.id===d.id);if(!e)return;openSheet(e.kind==='deduct'?'ded':'exp',d.id)};
 ACT.auditDone=async()=>{const k=todayKey();try{await doc('config/main').set({auditDone:{[k]:true}},{merge:true});S.config.auditDone={...(S.config.auditDone||{}),[k]:true};toast('Учёт отмечен');paint()}catch(e){toast(errText(e))}};
 ACT.newTask=()=>openSheet('task',null);
 const taskRef=id=>doc('goals/'+id);
@@ -4128,6 +4147,9 @@ FORM.up=async(fd,f)=>{const id=f.dataset.id;const data={name:(fd.get('name')||''
 FORM.day=async(fd)=>{const k=fd.get('date');if(!k)return;const data={};
   for(const f of ['orders','margin','adUsd','msgs','other']){const v=num(fd.get(f));if(v!=null)data[f]=v}
   if(await put(doc('days/'+k),data)){closeSheet();toast('День сохранён')}};
+FORM.ded=async(fd,f)=>{const id=f.dataset.id;const amount=num(fd.get('amount'))||0;const memberId=fd.get('memberId')||'';if(!(amount>0)||!memberId){toast('Укажите сотрудника и сумму');return}
+  const data={date:fd.get('date'),cat:'Удержание',kind:'deduct',amount,memberId,note:(fd.get('note')||'').trim()};
+  const ok=id?await upd(doc('expenses/'+id),data):await put(col('expenses').doc(),{...data,at:Date.now(),by:whoId()});if(ok){S.f.expPre=null;closeSheet();toast('Удержание сохранено')}};
 FORM.exp=async(fd,f)=>{const id=f.dataset.id;const data={date:fd.get('date'),cat:fd.get('cat'),amount:num(fd.get('amount'))||0,memberId:fd.get('memberId')||'',note:(fd.get('note')||'').trim()};
   const ok=id?await upd(doc('expenses/'+id),data):await put(col('expenses').doc(),{...data,at:Date.now()});if(ok){S.f.expPre=null;closeSheet();toast('Расход сохранён')}};
 FORM.cfg=async fd=>{const data={...S.config,warrantyMonths:num(fd.get('warrantyMonths'))||12,warrantyContact:(fd.get('warrantyContact')||'').trim(),warrantyTerms:(fd.get('warrantyTerms')||'').trim(),lastOrderNum:num(fd.get('lastOrderNum'))||0,relayUrl:(fd.get('relayUrl')||'').trim(),relayCapi:!!fd.get('relayCapi'),relayTg:!!fd.get('relayTg'),relayInc:!!fd.get('relayInc'),bBonus:num(fd.get('bBonus'))||0,bPayStart:fd.get('bPayStart')||bPayStart(),goal:num(fd.get('goal'))||0,rate:num(fd.get('rate'))||470,startDay:Math.min(28,Math.max(1,num(fd.get('startDay'))||1))};
