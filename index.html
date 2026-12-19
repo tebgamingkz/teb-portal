@@ -653,7 +653,7 @@ const CASES_MORE=['A275 White','A275 Black','RAPTOR Black'];
 const CITY_CHIPS=['Алматы','Астана','Караганда','Шымкент'];
 const isCOD=o=>o.paid==='cod'||o.paid==='partial'||o.payType==='cod';
 /* заказ с Kaspi магазина, доставка курьером ТОЛЬКО по Алматы (межгород — код не нужен): оплачен, но курьер должен взять у клиента код из Kaspi, иначе деньги не придут */
-const needKaspiCode=o=>!!(o&&!o.almStop&&o.kaspiNum&&o.delivery!=='pickup'&&!isCOD(o)&&(!String(o.city||'').trim()||/алматы|almaty/i.test(o.city)));
+const needKaspiCode=o=>!!(o&&!o.almStop&&(o.kaspiNum||o.kaspiCode)&&o.delivery!=='pickup'&&!isCOD(o)&&(!String(o.city||'').trim()||/алматы|almaty/i.test(o.city)));
 const dueOf=o=>Math.max(0,(+o.amount||0)-(o.paid==='partial'?(+o.prepaid||0):0))+(+o.deliveryFee||0);
 const DELIV={install:'Доставить и подключить',drop:'Просто доставить',pickup:'Самовывоз',delivery:'Доставка'};
 const DTYPE=[
@@ -3130,7 +3130,7 @@ VIEW.alm=()=>{
     const mine=S.orders.concat((S.almStops||[]).filter(x=>!x.done)).filter(o=>o.alm&&o.alm.by===me&&o.alm.day===t&&o.stage!=='cancelled'&&(o.almStop||almEligible(o)||o.alm.extra)).sort((a,b)=>(a.alm.seq||0)-(b.alm.seq||0));
     const link=almGmaps(mine);
     return `<div class="section-h"><h2>Мой маршрут</h2></div>
-    ${mine.length?`${link?`<a class="btn primary" href="${link}" target="_blank" rel="noopener" style="margin:6px 0">🧭 Маршрут в Яндекс Картах</a>`:''}<div class="almlist">${mine.map((o,i)=>almStopRow(o,i+1,ALM_COL[0])).join('')}</div>`:'<div class="panel empty">Маршрут на сегодня пока не назначен. Админ закрепит заказы за вами.</div>'}`}
+    ${mine.length?`<div class="almlist">${mine.map((o,i)=>almStopRow(o,i+1,ALM_COL[0])).join('')}</div>`:'<div class="panel empty">Маршрут на сегодня пока не назначен. Админ закрепит заказы за вами.</div>'}`}
   const C=almCurrent();ALM.cur=C;const t=todayKey();
   const cnt=k=>almManual()?S.orders.filter(o=>almExtra()[o.id]===(k==='tomorrow'?addDays(t,1):t)).length:S.orders.filter(almEligible).filter(o=>k==='today'?almDayOf(o)===t:k==='tomorrow'?almDayOf(o)===addDays(t,1):k==='nodate'?!almDayOf(o):true).length;
   const man=almManual();const days=man?[['today','Сегодня'],['tomorrow','Завтра']]:[['today','Сегодня'],['tomorrow','Завтра'],['nodate','Без даты'],['all','Все']];
@@ -3153,7 +3153,7 @@ VIEW.alm=()=>{
     return `<div class="panel almroute"><div class="section-h"><span class="almdot" style="background:${col}"></span><h2>${esc(x.c.name)}</h2><span class="spacer"></span><span class="pill">${x.seq.length} зак. · ≈${(x.km*1.35).toFixed(1)} км</span></div>
     <div class="chips"><button class="chip sm" data-act="almDep" data-id="${esc(x.c.id)}">🕐 Выезд: ${almHM(almDepTs(x.c.id))}</button><button class="chip sm" data-act="almOrder" data-id="${esc(x.c.id)}">🔢 Задать порядок</button><button class="chip sm" data-act="almCPhone" data-id="${esc(x.c.id)}">${almCPhone(x.c)?'📞 '+esc(almCPhone(x.c)):'⚠️ Впиши номер '+esc(x.c.name)+' (для сообщения клиенту)'}</button></div>
     <div class="almlist">${x.seq.length?x.seq.map((o,j)=>almStopRow(o,j+1,col)+almTools(o,C.couriers.filter(c=>c.id!==x.c.id).map(c=>`<button class="chip sm" data-act="almMove" data-id="${esc(o.id)}" data-to="${esc(c.id)}">→ ${esc(c.name)}</button>`).join(''),x.c,{i:j,n:x.seq.length})).join(''):'<div class="small muted">Заказов нет</div>'}</div>
-    ${x.seq.length?`<div class="row-actions"><button class="btn primary" data-act="almSend" data-i="${i}">📨 Отправить доставки: ${esc(x.c.name)}</button>${link?`<a class="btn" href="${link}" target="_blank" rel="noopener">🧭 Маршрут в Яндекс Картах</a>`:''}</div>`:''}</div>`}).join('')}
+    ${x.seq.length?`<div class="row-actions"><button class="btn primary" data-act="almSend" data-i="${i}">📨 Отправить доставки: ${esc(x.c.name)}</button></div>`:''}</div>`}).join('')}
   ${C.plan.rest.length||(!C.couriers.length&&C.stops.length)?`<div class="section-h" style="margin-top:12px"><h2>${C.couriers.length?'Без точки на карте':'Заказы'}</h2></div><div class="almlist">${(C.couriers.length?C.plan.rest:C.stops).map(o=>almStopRow(o,0,'#8a8f98')+almTools(o,'')).join('')}</div>`:''}
   ${C.couriers.length&&C.stops.length?`<div class="row-actions" style="margin-top:12px"><button class="btn primary" data-act="almSave">✅ Закрепить за курьерами</button><button class="btn" data-act="almSend">📨 В чат курьеров</button><button class="btn" data-act="almReset">Пересчитать</button></div><div class="small muted">Всего ≈${(km*1.35).toFixed(1)} км с возвратом в офис. «Закрепить» — курьер увидит свой маршрут в этой вкладке. Любой заказ можно передать другому кнопкой «→ имя».</div>`:''}`};
 async function almLoadMap(){if(window.L)return true;return new Promise(res=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);
@@ -3544,11 +3544,13 @@ function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={termina
  if(a.pay==='full'&&ml)nl.push('Оплачено полностью: '+ml);
  if(a.pay==='partial')nl.push('Предоплата '+(a.prepaid||'')+' ₸ ('+ml+')');
  if(a.pay==='kaspi')nl.push('Заказ с Kaspi');
+ const kCode=a.pay==='kaspi'&&h.delivery!=='pickup'&&!h.cod&&(!wizCity(a).trim()||/алматы|almaty/i.test(wizCity(a)));
+ if(kCode)nl.push('🔑 Нужен КОД Kaspi: курьер просит у клиента код (SMS / приложение Kaspi), без него деньги не поступят');
  if(a.note)nl.push(a.note);
  if(a.pcColor)nl.push('Цвет компа: '+a.pcColor);
  if(a.perColor)nl.push('Цвет периферии: '+a.perColor);
  const f={...pre,client:a.client||'',phone:a.phone||'',city:wizCity(a),delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.addr||''),
-  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',note:nl.join('\n')};
+  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',...(kCode?{kaspiCode:true}:{}),note:nl.join('\n')};
  {const pc=String(a.pcColor||'').toLowerCase();const fam=/a310/i.test(pre.caseModel||'')?'A310':'WaterCube';
   if(/бел|white/.test(pc))f.caseModel=fam+' White';else if(/чер|чёр|black/.test(pc))f.caseModel=fam+' Black'}
  S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1});if(auto)setTimeout(()=>{const fm=document.querySelector('#sheet form[data-form="order"]');if(fm&&fm.checkValidity())fm.requestSubmit()},60)}
