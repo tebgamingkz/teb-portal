@@ -723,6 +723,17 @@ const LEAD_ST=[{id:'new',t:'Новый'},{id:'talk',t:'В диалоге'},{id:'
 const LS=Object.fromEntries(LEAD_ST.map(s=>[s.id,s]));
 const QUAL={hot:['Горячий','bad'],warm:['Тёплый','warn'],cold:['Холодный','']};
 const SOURCES=['WhatsApp (Meta)','Instagram','Kaspi','Рекомендация','Шоурум','Другое'];
+/* Код крео: клиент из рекламы пишет в WhatsApp «Здравствуйте! Хочу заказать комплект БАГАМОТ. Код: КС1» —
+   менеджер выбирает этот код в клиенте и в заказе, и в Финансах видно, какое видео приводит продажи. */
+const CREOS=[['КС1','КС1 · CS2 300–400 FPS, видео 1'],['КС2','КС2 · CS2 300–400 FPS, видео 2'],['КС3','КС3 · CS2 300–400 FPS, ретаргет'],['НР','НР · не разбираешься, всё сделаем'],['ОПЛ','ОПЛ · оплата при получении'],['НОВ','НОВ · всё новое'],['ПДР1','ПДР1 · подарок к Новому году 1'],['ПДР2','ПДР2 · подарок к Новому году 2'],['К-Ч-ПДР','К-Ч-ПДР · казахский, чёрный, подарок'],['К-Б-КС','К-Б-КС · казахский, белый, КС'],['К-Б-2','К-Б-2 · казахский, белый 2'],['К-Б-3','К-Б-3 · казахский, белый 3'],['К-Б-4','К-Б-4 · казахский, белый 4'],['СТАР','СТАР · старая реклама до 21.12'],['НЕТ','НЕТ · не из рекламы / не знаю']];
+const creoName=c=>(CREOS.find(x=>x[0]===c)||[c,c||''])[1];
+const creoOpts=(cur,withEmpty=true)=>`${withEmpty?`<option value="" ${cur?'':'selected'}>— выберите код —</option>`:''}${CREOS.map(([v,t])=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(t)}</option>`).join('')}`;
+/* вставили первое сообщение клиента — код ищем сами (после «Код:»), буквы латиницей приводим к кириллице */
+function creoFromText(t){const m=String(t||'').match(/код\s*[:：-]?\s*([A-Za-zА-Яа-яЁё0-9-]{2,12})/i);if(!m)return '';
+  const map={K:'К',C:'С',H:'Н',B:'Б',P:'Р',O:'О',T:'Т',E:'Е',A:'А',M:'М',X:'Х',k:'К',c:'С',h:'Н',b:'Б',p:'Р',o:'О',t:'Т',e:'Е',a:'А',m:'М',x:'Х'};
+  const raw=m[1].split('').map(ch=>map[ch]||ch).join('').toUpperCase();return (CREOS.find(x=>x[0]===raw)||[''])[0]}
+window.creoPaste=el=>{const f=el.closest('form');const sel=f&&f.querySelector('select[name="creo"]');const hint=f&&f.querySelector('.creo-hint');if(!sel)return;
+  const c=creoFromText(el.value);if(c){sel.value=c;if(hint)hint.textContent='Нашёл код: '+c}else if(hint)hint.textContent=el.value.trim()?'Кода в сообщении не вижу — выберите из списка':''};
 const ROLES={admin:'Администратор',manager:'Менеджер',builder:'Сборщик',courier:'Курьер'};
 const CITIES=['Алматы','Караганда'];
 const tasksAll=()=>Object.values(S.goals||{}).filter(g=>g&&g.kind==='task');
@@ -950,6 +961,14 @@ const DATA_PATCHES=[
    if(m.length!==1)return true;const k=m[0];
    if(+k.price===725000&&+k.priceKaspi===852000)return true;
    return await upd(doc('kits/'+k.id),{price:725000,priceKaspi:852000})}},
+ {id:'begemot-price-765-895-2026-12-21',label:'Бегамот (полный комплект): 765 000 нал / 895 000 Kaspi',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const isB=k=>/бегамот|бегемот|begemot|begamot/.test((String(k.name||'')+' '+String(k.family||'')).toLowerCase());
+   let m=S.kits.filter(k=>k.id==='begemot');
+   if(!m.length)m=S.kits.filter(k=>!k.custom&&isB(k)&&/setup/i.test(k.name||'')&&!/(^|\s)пк(\s|$)/i.test(k.name||''));
+   if(m.length!==1)return true;const k=m[0];
+   if(+k.price===765000&&+k.priceKaspi===895000)return true;
+   return await upd(doc('kits/'+k.id),{price:765000,priceKaspi:895000})}},
  {id:'begemot-variants-630-695-2026-12-12',label:'Бегамот: только ПК 630 000 / 742 000, ПК + монитор 695 000 / 818 000',run:async()=>{
    if(!S.loaded.has('kits'))return false;
    const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
@@ -1283,7 +1302,7 @@ const VIEW={};
 const pillStage=o=>`<span class="pill ${stage(o).c}">${esc(stage(o).t)}</span>`;
 function orderRow(o,opts={}){
   const k=kitOf(o.kitId);
-  const sub=[o.product||k?.name,o.city,PAY[o.payType]].filter(Boolean).join(' · ');
+  const sub=[o.product||k?.name,o.city,PAY[o.payType],o.creo&&o.creo!=='НЕТ'?'крео '+o.creo:''].filter(Boolean).join(' · ');
   const by=o.builderId?`<div>${esc(nameOf(o.builderId))}</div>`:'';
   return `<button class="row" data-act="openOrder" data-id="${esc(o.id)}">
    <div class="main"><div class="t1"><span class="num">№${esc(o.num||'—')}</span>${pillStage(o)}${o.invoice?.status==='sent'?'<span class="pill warn">счёт Kaspi отправлен</span>':''}${o.paid==='partial'?'<span class="pill warn">частично оплачен</span>':isCOD(o)?'<span class="pill warn">при получении</span>':''}${shipPill(o)||(o.delivery==='install'?'<span class="pill">с подключением</span>':'')}${o.incident?'<span class="pill bad">инцидент</span>':''}</div>
@@ -1801,7 +1820,7 @@ function leadRow(l){
   return `<button class="row" data-act="openLead" data-id="${esc(l.id)}">
    <span class="dotc" style="background:var(--${q[1]||'muted'})" title="${q[0]}"></span>
    <div class="main"><div class="t1">${esc(l.name||'Без имени')}<span class="pill ${l.stage==='won'?'good':l.stage==='lost'?'bad':''}">${esc(LS[l.stage]?.t||'')}</span>${l.badReply?'<span class="pill bad">плохой ответ</span>':''}</div>
-   <div class="t2">${esc([l.phone,l.source,l.managerId?nameOf(l.managerId):''].filter(Boolean).join(' · '))}</div></div>
+   <div class="t2">${esc([l.phone,l.source,l.creo&&l.creo!=='НЕТ'?'крео '+l.creo:'',l.managerId?nameOf(l.managerId):''].filter(Boolean).join(' · '))}</div></div>
    <div class="side">${side}</div></button>`;
 }
 
@@ -2280,12 +2299,21 @@ function rangeSum(s,e){const t=todayKey();const keys=keysBetween(s,e);const rows
   o.avg=o.days?o.net/o.days:0;return o}
 const delta=(a,b)=>{if(!b)return'';const d=(a-b)/Math.abs(b)*100;if(!isFinite(d)||Math.abs(d)<0.5)return'<span class="muted">= как раньше</span>';return `<span style="color:var(--${d>0?'good':'bad'})">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</span>`};
 const deltaInv=(a,b)=>{if(!b)return'';const d=(a-b)/Math.abs(b)*100;if(!isFinite(d)||Math.abs(d)<0.5)return'';return `<span style="color:var(--${d<0?'good':'bad'})">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</span>`};
+/* Продажи по рекламным видео (код крео): лиды — из CRM по дате создания, продажи — по дате продажи */
+function creoReport(s,e){
+  const rows={};const get=c=>rows[c]||(rows[c]={c,leads:0,sales:0,rev:0,margin:0});
+  S.orders.forEach(o=>{if(o.stage==='cancelled')return;const k=saleDay(o);if(k<s||k>e)return;
+    const r=get(o.creo||'—');r.sales++;r.rev+=+o.amount||0;const m=S.margins[o.id]?.margin;r.margin+=m!=null?+m:(suggestMargin(o)||0)});
+  S.leads.forEach(l=>{if(l.pre||!l.creo)return;const k=dayKey(l.createdAt||0);if(k<s||k>e)return;get(l.creo).leads++});
+  const ix=c=>{const i=CREOS.findIndex(x=>x[0]===c);return i<0?999:i};
+  const list=Object.values(rows).sort((a,b)=>b.sales-a.sales||b.leads-a.leads||ix(a.c)-ix(b.c));
+  return{list,sales:list.reduce((a,r)=>a+r.sales,0),coded:list.filter(r=>r.c!=='—').reduce((a,r)=>a+r.sales,0)}}
 VIEW.money=()=>{
   const t=todayKey();const sd=+S.config.startDay||5;const R=moneyRange();
   const C=rangeSum(R.s,R.e);const len=keysBetween(R.s,R.e).length;const pe=addDays(R.s,-1);const ps=addDays(R.s,-len);const PR=rangeSum(ps,pe);
   const isMonth=R.p==='month';const MP=periodSum(t);
   const P={rows:C.rows,need:isMonth?MP.need:0,p:{s:R.s,e:R.e}};
-  const rows=C.rows.filter(r=>r.k<=t);
+  const rows=C.rows.filter(r=>r.k<=t);const CR=creoReport(R.s,R.e);
   const exps=S.expenses.filter(e=>e.date>=R.s&&e.date<=R.e&&e.kind!=='deduct');
   const cpl=C.msgs?C.adUsd/C.msgs:0,pcpl=PR.msgs?PR.adUsd/PR.msgs:0;const conv=C.msgs?C.orders/C.msgs*100:0;
   const presets=[['today','Сегодня'],['yday','Вчера'],['d7','7 дней'],['d30','30 дней'],['month','Этот месяц'],['prev','Прошлый месяц'],['custom','Свой период']];
@@ -2311,6 +2339,11 @@ VIEW.money=()=>{
   <div class="tbl"><table><thead><tr><th>Дата</th><th>Заказы</th><th>Маржа</th><th>Реклама</th><th>Сообщ.</th><th>$/сообщ.</th><th>Прочее</th><th>Чистыми</th></tr></thead><tbody>
   ${rows.slice().reverse().map(r=>`<tr class="click" data-act="editDay" data-k="${r.k}"><td>${fmtDay(r.k)}</td><td class="num">${r.orders}</td><td class="num">${nfmt(r.margin)}</td><td class="num">${usd(r.adUsd)}</td><td class="num">${r.msgs}</td><td class="num">${r.msgs?usd(r.adUsd/r.msgs):'—'}</td><td class="num">${nfmt(r.other)}</td><td class="num ${r.net<0?'neg':'pos'}">${nfmt(r.net)}</td></tr>`).join('')}
   </tbody></table></div>
+  <div class="section-h"><h2>Продажи по крео</h2><span class="spacer"></span><span class="muted small">${CR.sales?`с кодом ${CR.coded} из ${CR.sales}`:''}</span></div>
+  ${CR.list.length?`<div class="tbl"><table><thead><tr><th>Код</th><th>Лидов</th><th>Продаж</th><th>Выручка</th><th>Маржа</th></tr></thead><tbody>
+  ${CR.list.map(r=>`<tr><td>${esc(r.c==='—'?'Без кода':creoName(r.c))}</td><td class="num">${r.leads||'—'}</td><td class="num">${r.sales||'—'}</td><td class="num">${r.sales?nfmt(r.rev):'—'}</td><td class="num">${r.sales?nfmt(r.margin):'—'}</td></tr>`).join('')}
+  </tbody></table></div>`:'<div class="empty">За этот период нет заказов и клиентов с кодом крео.</div>'}
+  <p class="muted small">Код менеджер выбирает при оформлении заказа или клиента: из рекламы клиент пишет в WhatsApp «Код: КС1». «Без кода» — заказы, где код не указан (в том числе до запуска этой функции).</p>
   <div class="section-h"><h2>Расходы периода</h2><span class="spacer"></span><button class="btn sm" data-act="newExp">${icon('plus')}Расход</button></div>
   <div class="list">${exps.length?exps.map(e=>`<button class="row" data-act="editExp" data-id="${esc(e.id)}"><div class="main"><div class="t1">${esc(e.cat)}${e.memberId?` · ${esc(nameOf(e.memberId))}`:''}</div><div class="t2">${esc(e.note||'')}</div></div><div class="side"><div class="num" style="color:var(--fg);font-weight:700">${money(e.amount)}</div><div>${fmtDay(e.date)}</div></div></button>`).join(''):'<div class="empty">Расходов за период нет. Зарплаты, бонусы и Kaspi-маркетинг добавляйте сюда.</div>'}</div>
   <p class="muted small">Маржа дня берётся из строки дня, если она заполнена; иначе — сумма маржи заказов, внесённых в портал. Реклама считается по курсу ${rate()} ₸ за $.</p>`;
@@ -2611,6 +2644,8 @@ SHEET.orderForm=arg=>{
    <div class="field"><label>Подарки</label><div class="checks">${Object.keys(GIFTS).map(g=>`<label class="check"><input type="checkbox" name="gifts" value="${esc(g)}" ${(o.gifts||[]).includes(g)||(!arg?.id&&g===AUTO_GIFT)?'checked':''}>${esc(g)}</label>`).join('')}</div></div>
    <div class="field"><label for="of-sd">Дата продажи</label><input class="inp" type="date" id="of-sd" name="soldDate" required value="${esc(o.soldDate||(o.createdAt?dayKey(o.createdAt):dayKey(Date.now())))}" max="${dayKey(Date.now())}"><div class="small muted">По этой дате заказ идёт в аналитику и зарплату. Продал вчера — поставь вчера.</div></div>
    <div class="field"><label for="of-sold">Кто продал</label><select class="inp" id="of-sold" name="soldBy">${staff(['manager','admin'],o.soldBy||o.createdBy).map(m=>opt(m.id,m.name,o.soldBy||o.createdBy||whoId())).join('')}${S.team.some(m=>m.id===whoId())?'':opt(whoId(),nameOf(whoId()),o.soldBy||whoId())}</select></div>
+   <div class="field"><label for="of-creo">Код крео — с какого видео пришёл клиент${arg?.id&&!o.creo?'':' *'}</label><select class="inp" id="of-creo" name="creo" ${arg?.id?'':'required'}>${creoOpts(o.creo)}</select>
+    <input class="inp" id="of-creop" style="margin-top:6px" data-keep placeholder="или вставьте первое сообщение клиента из WhatsApp — код определится сам" oninput="creoPaste(this)" autocomplete="off"><div class="small muted creo-hint">Клиент из рекламы пишет «…Код: КС1». Не из рекламы или не знаете — выберите «НЕТ».</div></div>
    <label class="check" style="align-self:flex-start"><input type="checkbox" name="urgent" ${o.urgent?'checked':''}>Срочно</label>
    ${arg?.id?'':`<div class="field"><label for="of-note">Примечание</label><textarea class="inp" id="of-note" name="note" autocomplete="off">${esc(o.note||'')}</textarea></div>`}
    <div class="muted small" id="of-cour"></div>
@@ -2693,6 +2728,8 @@ SHEET.lead=id=>{
     <div class="field"><label for="lf-src">Источник</label><select class="inp" id="lf-src" name="source">${SOURCES.map(s=>opt(s,s,l.source)).join('')}</select></div>
     <div class="field"><label for="lf-m">Менеджер</label><select class="inp" id="lf-m" name="managerId"><option value="">—</option>${mgrs.map(m=>opt(m.id,m.name,l.managerId)).join('')}</select></div>
    </div>
+   <div class="field"><label for="lf-creo">Код крео <span class="muted">(из первого сообщения: «Код: КС1»)</span></label><select class="inp" id="lf-creo" name="creo">${creoOpts(l.creo)}</select>
+    <input class="inp" id="lf-creop" style="margin-top:6px" data-keep placeholder="или вставьте первое сообщение клиента — код определится сам" oninput="creoPaste(this)" autocomplete="off"><div class="small muted creo-hint"></div></div>
    <div class="field"><label for="lf-int">Что хочет / бюджет</label><input class="inp" id="lf-int" name="interest" value="${esc(l.interest||'')}" placeholder="Бегемот в рассрочку, до 40к/мес"></div>
    <div class="grid2">
     <div class="field"><label for="lf-next">Следующее касание</label><input class="inp" type="datetime-local" id="lf-next" name="nextAt" value="${toLocalInput(l.nextAt)}"></div>
@@ -3488,7 +3525,7 @@ ACT.delStock=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.text
 ACT.delKit=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('kits/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
 ACT.delExp=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('expenses/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
 ACT.delLead=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно удалить?';return}try{await doc('leads/'+d.id).delete();closeSheet()}catch(e){toast(errText(e))}};
-ACT.leadToOrder=d=>{const l=S.leads.find(x=>x.id===d.id);if(!l)return;openSheet('orderForm',{prefill:{client:l.name,phone:l.phone,note:l.interest||'',leadId:l.id}})};
+ACT.leadToOrder=d=>{const l=S.leads.find(x=>x.id===d.id);if(!l)return;openSheet('orderForm',{prefill:{client:l.name,phone:l.phone,note:l.interest||'',leadId:l.id,creo:l.creo||''}})};
 ACT.sched=async d=>{const cur={...S.schedule};const arr=[...(cur[d.id]||[0,0,0,0,0,0,0])];arr[+d.i]=arr[+d.i]?0:1;cur[d.id]=arr;S.schedule=cur;paint();await put(doc('schedule/week'),{members:cur})};
 ACT.itsMe=async d=>{if(await upd(doc('team/'+d.id),{userId:S.uid}))toast('Готово — вы привязаны')};
 ACT.unlink=async d=>{const m=S.team.find(x=>x.id===d.id);if(m&&m.userId){try{await doc('members/'+m.userId).delete()}catch(e){}}if(await upd(doc('team/'+d.id),{userId:null})){closeSheet();toast('Аккаунт отвязан')}};
@@ -3535,8 +3572,8 @@ function wizSteps(a){const st=['city'];if(!a.city)return st;if(a.city==='other')
  if(h.dtype==='zammler')st.push('kaspi');
  if(h.delivery==='pickup')st.push('when');else{st.push('addr');if(TIME_CITIES.includes(city))st.push('when')}
  if(!h.cod){st.push('pay');if(a.pay==='partial'){st.push('method');st.push('prepaid')}else if(a.pay==='full')st.push('method');else if(a.pay==='kaspi'&&h.dtype!=='zammler')st.push('kaspi')}
- st.push('who','note','colors','specs');return st}
-function wizStart(pre){S.wiz={pre:pre||{},a:{client:(pre&&pre.client)||'',phone:(pre&&pre.phone)||'',city:null,how:null},i:0};openSheet('wiz',null)}
+ st.push('who','creo','note','colors','specs');return st}
+function wizStart(pre){S.wiz={pre:pre||{},a:{client:(pre&&pre.client)||'',phone:(pre&&pre.phone)||'',creo:(pre&&pre.creo)||'',city:null,how:null},i:0};openSheet('wiz',null)}
 function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={terminal:'терминал',cash:'наличные'}[a.method]||'';
  const fmtD=d=>d?d.slice(8,10)+'.'+d.slice(5,7):'';
  const nl=[];if(pre.note)nl.push(pre.note);
@@ -3550,7 +3587,7 @@ function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={termina
  if(a.pcColor)nl.push('Цвет компа: '+a.pcColor);
  if(a.perColor)nl.push('Цвет периферии: '+a.perColor);
  const f={...pre,client:a.client||'',phone:a.phone||'',city:wizCity(a),delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.addr||''),
-  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',...(kCode?{kaspiCode:true}:{}),note:nl.join('\n')};
+  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',creo:a.creo||pre.creo||'',...(kCode?{kaspiCode:true}:{}),note:nl.join('\n')};
  {const pc=String(a.pcColor||'').toLowerCase();const fam=/a310/i.test(pre.caseModel||'')?'A310':'WaterCube';
   if(/бел|white/.test(pc))f.caseModel=fam+' White';else if(/чер|чёр|black/.test(pc))f.caseModel=fam+' Black'}
  S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1});if(auto)setTimeout(()=>{const fm=document.querySelector('#sheet form[data-form="order"]');if(fm&&fm.checkValidity())fm.requestSubmit()},60)}
@@ -3571,13 +3608,14 @@ SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.mi
  else if(k==='prepaid')body=inp('Сколько внёс, ₸?',`<input class="inp num" name="prepaid" inputmode="numeric" required autofocus value="${esc(a.prepaid||'')}">`,'Остаток посчитается сам');
  else if(k==='kaspi')body=inp('Код (номер) заказа Kaspi',`<input class="inp num" name="kaspi" inputmode="numeric" required autofocus value="${esc(a.kaspi||'')}">`);
  else if(k==='who')body=inp('Кто клиент?',`<input class="inp" name="client" placeholder="Имя" value="${esc(a.client||'')}"><input class="inp num" name="phone" inputmode="tel" required placeholder="+7 7__ ___ ____" value="${esc(a.phone||'')}">`);
+ else if(k==='creo')body=inp('С какого видео пришёл клиент?',`<select class="inp" name="creo" required>${creoOpts(a.creo)}</select><input class="inp" id="wiz-creop" data-keep placeholder="или вставьте первое сообщение клиента из WhatsApp — код определится сам" oninput="creoPaste(this)" autocomplete="off"><div class="small muted creo-hint"></div>`,'Реклама подставляет в первое сообщение «Код: КС1». Пришёл не из рекламы или не знаете — выберите «НЕТ».');
  else if(k==='colors'){const C=['Чёрный','Белый','Розовый','Другой'];const chips=(nm,cur)=>`<div class="checks">${C.map(x=>`<button type="button" class="chip" data-act="wizColor" data-n="${nm}" data-t="${x}">${x}</button>`).join('')}</div>`;
   body=inp('Цвета',`<div class="field"><label>Цвет компьютера</label><input class="inp" id="wiz-pcColor" name="pcColor" autocomplete="off" value="${esc(a.pcColor||'')}" placeholder="например белый">${chips('pcColor')}</div><div class="field"><label>Цвет периферии (клавиатура, мышь, коврик)</label><input class="inp" id="wiz-perColor" name="perColor" autocomplete="off" value="${esc(a.perColor||'')}" placeholder="например чёрная">${chips('perColor')}</div>`,'','Далее')}
  else if(k==='specs'){const pre=S.wiz.pre||{};const kit=kitOf(pre.kitId);const ups=(pre.upgrades||[]).map(upOf).filter(Boolean);const q=+pre.qty||1;
   const spec=kit&&!kit.custom?specsHtml(kit,ups):`<div class="panel" style="white-space:pre-wrap">${esc(pre.product||pre.note||'Характеристики не указаны — проверьте в заказе')}</div>`;
   const hw=wizHow(a),ml={terminal:'терминал',cash:'наличные'}[a.method]||'';const fd=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
   const rows=[['Город',wizCity(a)],['Доставка',hw.t],hw.delivery==='pickup'?['Самовывоз',[fd(a.date),a.slot].filter(Boolean).join(', ')]:['Адрес',a.addr],hw.delivery!=='pickup'&&a.date?['Когда',[fd(a.date),a.slot].filter(Boolean).join(', ')]:null,
-   ['Оплата',hw.cod?'при получении':a.pay==='kaspi'?'заказ Kaspi':a.pay==='partial'?`частично ${a.prepaid||''} ₸ (${ml})`:`полностью (${ml})`],a.kaspi?['Kaspi №',a.kaspi]:null,['Клиент',[a.client,a.phone].filter(Boolean).join(' · ')],(S.wiz.pre.note||a.note)?['Примечание',[S.wiz.pre.note,a.note].filter(Boolean).join('\n')]:null,a.pcColor?['Цвет компа',a.pcColor]:null,a.perColor?['Цвет периферии',a.perColor]:null].filter(Boolean);
+   ['Оплата',hw.cod?'при получении':a.pay==='kaspi'?'заказ Kaspi':a.pay==='partial'?`частично ${a.prepaid||''} ₸ (${ml})`:`полностью (${ml})`],a.kaspi?['Kaspi №',a.kaspi]:null,['Клиент',[a.client,a.phone].filter(Boolean).join(' · ')],a.creo?['Код крео',creoName(a.creo)]:null,(S.wiz.pre.note||a.note)?['Примечание',[S.wiz.pre.note,a.note].filter(Boolean).join('\n')]:null,a.pcColor?['Цвет компа',a.pcColor]:null,a.perColor?['Цвет периферии',a.perColor]:null].filter(Boolean);
   body=`<form data-form="wiz" class="wizbox"><div class="wizq">Проверьте заказ</div><div class="panel"><b>${esc(kit?kit.name:(pre.product||'Свой комплект'))}${q>1?' × '+q+' шт':''}</b>${pre.amount?`<div class="muted">Сумма: ${money(pre.amount*(pre.amountManual?1:1))}</div>`:''}</div>${spec}<dl class="kv">${rows.map(([k2,v])=>`<dt>${esc(k2)}</dt><dd style="white-space:pre-wrap">${esc(v||'—')}</dd>`).join('')}</dl><div style="flex:1"></div><div class="btns">${back}<button class="btn" type="button" data-act="wizFix" style="flex:1;min-height:56px;font-size:17px;background:#d83a3a;border-color:#d83a3a;color:#fff">Нет — исправить</button><button class="btn" type="submit" style="flex:1.4;min-height:56px;font-size:17px;background:#1f9d55;border-color:#1f9d55;color:#fff">Всё правильно ✓</button></div></form>`}
  else body=inp('Есть ли примечания?',`<textarea class="inp" id="wiz-note" name="note" rows="3" placeholder="Если нет — оставьте пустым">${esc(a.note||'')}</textarea><div class="checks">${['Нужны коробки','Снять видео сборки','Позвонить за час','Не звонить, писать в WhatsApp','Подъезд / домофон'].map(x=>`<button type="button" class="chip" data-act="wizChip" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`,'');
  return `${head(T)}${bar}${body}`};
@@ -4003,7 +4041,8 @@ FORM.order=async(fd,f)=>{
     dtype:r.delivery==='pickup'?'':(fd.get('dtype')||''),city:r.city,delivery:r.delivery,address:r.delivery==='pickup'?'':(fd.get('address')||'').trim(),payType:r.payType,paid:r.paid,
     prepaid:r.paid==='partial'?(num(fd.get('prepaid'))||0):0,deliveryFee:r.delivery==='pickup'?0:(num(fd.get('deliveryFee'))||0),
     deliveryDate:r.delivery!=='pickup'&&TIME_CITIES.includes(r.city)?(fd.get('deliveryDate')||''):'',deliverySlot:r.delivery!=='pickup'&&TIME_CITIES.includes(r.city)?(fd.get('deliverySlot')||''):'',
-    discount:r.payType==='cash'&&r.discount,mixCash:r.payType==='mixed'?r.mixCash:0,mixVia:r.payType==='mixed'?r.mixVia:'',soldDate:fd.get('soldDate')||dayKey(Date.now()),qty:r.qty,amount:num(fd.get('amount'))||0,amountManual:f.dataset.manual==='1',gifts:fd.getAll('gifts'),urgent:!!fd.get('urgent'),soldBy:fd.get('soldBy')||whoId()};
+    discount:r.payType==='cash'&&r.discount,mixCash:r.payType==='mixed'?r.mixCash:0,mixVia:r.payType==='mixed'?r.mixVia:'',soldDate:fd.get('soldDate')||dayKey(Date.now()),qty:r.qty,amount:num(fd.get('amount'))||0,amountManual:f.dataset.manual==='1',gifts:fd.getAll('gifts'),urgent:!!fd.get('urgent'),soldBy:fd.get('soldBy')||whoId(),creo:fd.get('creo')||''};
+  if(!id&&!data.creo)return toast('Выберите код крео (или «НЕТ»)');
   if(!id&&!data.gifts.includes(AUTO_GIFT))data.gifts.unshift(AUTO_GIFT);
   if(!data.amount)return toast('Укажите сумму заказа');
   data.courierCity=r.paid!=='paid'&&r.delivery!=='pickup'&&CITIES.includes(r.city)?r.city:null;
@@ -4045,7 +4084,7 @@ FORM.pre=async(fd,f)=>{const id=f.dataset.id;const now=Date.now();
   const ok=id?await upd(doc('leads/'+id),data):await put(col('leads').doc(),{...data,createdAt:now,createdBy:whoId()});
   if(ok){closeSheet();toast(id?'Сохранено':'Предзаказ добавлен')}};
 FORM.lead=async(fd,f)=>{const id=f.dataset.id;const now=Date.now();
-  const data={name:(fd.get('name')||'').trim(),phone:(fd.get('phone')||'').trim(),stage:fd.get('stage'),quality:fd.get('quality'),source:fd.get('source'),managerId:fd.get('managerId')||'',interest:(fd.get('interest')||'').trim(),nextAt:fromLocalInput(fd.get('nextAt')),visitAt:fromLocalInput(fd.get('visitAt')),lostReason:fd.get('lostReason')||'',note:(fd.get('note')||'').trim(),updatedAt:now};
+  const data={name:(fd.get('name')||'').trim(),phone:(fd.get('phone')||'').trim(),stage:fd.get('stage'),quality:fd.get('quality'),source:fd.get('source'),managerId:fd.get('managerId')||'',interest:(fd.get('interest')||'').trim(),nextAt:fromLocalInput(fd.get('nextAt')),visitAt:fromLocalInput(fd.get('visitAt')),lostReason:fd.get('lostReason')||'',note:(fd.get('note')||'').trim(),creo:fd.get('creo')||'',updatedAt:now};
   if(S.isAdmin){data.badReply=!!fd.get('badReply');data.qcNote=(fd.get('qcNote')||'').trim()}
   if(data.stage==='visit'&&!data.visitAt)return toast('Укажите, когда приедет');
   const ok=id?await upd(doc('leads/'+id),data):await put(col('leads').doc(),{...data,createdAt:now,createdBy:whoId(),badReply:data.badReply||false});
