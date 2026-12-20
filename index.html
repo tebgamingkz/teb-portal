@@ -961,6 +961,14 @@ const DATA_PATCHES=[
    if(m.length!==1)return true;const k=m[0];
    if(+k.price===725000&&+k.priceKaspi===852000)return true;
    return await upd(doc('kits/'+k.id),{price:725000,priceKaspi:852000})}},
+ {id:'begemot-price-765-895-2026-12-21',label:'Бегамот (полный комплект): 765 000 нал / 895 000 Kaspi',run:async()=>{
+   if(!S.loaded.has('kits'))return false;
+   const isB=k=>/бегамот|бегемот|begemot|begamot/.test((String(k.name||'')+' '+String(k.family||'')).toLowerCase());
+   let m=S.kits.filter(k=>k.id==='begemot');
+   if(!m.length)m=S.kits.filter(k=>!k.custom&&isB(k)&&/setup/i.test(k.name||'')&&!/(^|\s)пк(\s|$)/i.test(k.name||''));
+   if(m.length!==1)return true;const k=m[0];
+   if(+k.price===765000&&+k.priceKaspi===895000)return true;
+   return await upd(doc('kits/'+k.id),{price:765000,priceKaspi:895000})}},
  {id:'begemot-variants-630-695-2026-12-12',label:'Бегамот: только ПК 630 000 / 742 000, ПК + монитор 695 000 / 818 000',run:async()=>{
    if(!S.loaded.has('kits'))return false;
    const has=(k,r)=>(k.specs||[]).some(x=>x[0]===r);
