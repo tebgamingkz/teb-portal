@@ -653,7 +653,11 @@ const CASES_MORE=['A275 White','A275 Black','RAPTOR Black'];
 const CITY_CHIPS=['Алматы','Астана','Караганда','Шымкент'];
 const isCOD=o=>o.paid==='cod'||o.paid==='partial'||o.payType==='cod';
 /* заказ с Kaspi магазина, доставка курьером ТОЛЬКО по Алматы (межгород — код не нужен): оплачен, но курьер должен взять у клиента код из Kaspi, иначе деньги не придут */
-const needKaspiCode=o=>!!(o&&!o.almStop&&(o.kaspiNum||o.kaspiCode)&&o.delivery!=='pickup'&&!isCOD(o)&&(!String(o.city||'').trim()||/алматы|almaty/i.test(o.city)));
+const kaspiAlm=o=>!!(o&&!o.almStop&&o.delivery!=='pickup'&&!isCOD(o)&&(!String(o.city||'').trim()||/алматы|almaty/i.test(o.city)));
+const needKaspiCode=o=>kaspiAlm(o)&&!o.kaspiCodeOk&&!!(o.kaspiNum||o.kaspiCode||o.payProof?.kind==='kaspi');
+/* Kaspi по Алматы, но не указано, магазин это (нужен код) или терминал — «оплачено» писать нельзя, пусть уточнят */
+const kaspiAsk=o=>kaspiAlm(o)&&!needKaspiCode(o)&&!o.kaspiCodeOk&&!o.payProof&&o.kaspiCode!==false&&['kaspi','kaspi_inst'].includes(o.payType);
+const KCODE_T='НЕ ОТДАВАТЬ БЕЗ КОДА KASPI',KASK_T='уточнить у менеджера: Kaspi Магазин (нужен код) или терминал';
 const dueOf=o=>Math.max(0,(+o.amount||0)-(o.paid==='partial'?(+o.prepaid||0):0))+(+o.deliveryFee||0);
 const DELIV={install:'Доставить и подключить',drop:'Просто доставить',pickup:'Самовывоз',delivery:'Доставка'};
 const DTYPE=[
@@ -1314,7 +1318,7 @@ function orderRow(o,opts={}){
   const sub=[o.product||k?.name,o.city,PAY[o.payType],o.creo&&o.creo!=='НЕТ'?'крео '+o.creo:''].filter(Boolean).join(' · ');
   const by=o.builderId?`<div>${esc(nameOf(o.builderId))}</div>`:'';
   return `<button class="row" data-act="openOrder" data-id="${esc(o.id)}">
-   <div class="main"><div class="t1"><span class="num">№${esc(o.num||'—')}</span>${pillStage(o)}${o.invoice?.status==='sent'?'<span class="pill warn">счёт Kaspi отправлен</span>':''}${o.paid==='partial'?'<span class="pill warn">частично оплачен</span>':isCOD(o)?'<span class="pill warn">при получении</span>':''}${shipPill(o)||(o.delivery==='install'?'<span class="pill">с подключением</span>':'')}${o.incident?'<span class="pill bad">инцидент</span>':''}</div>
+   <div class="main"><div class="t1"><span class="num">№${esc(o.num||'—')}</span>${pillStage(o)}${o.invoice?.status==='sent'?'<span class="pill warn">счёт Kaspi отправлен</span>':''}${o.paid==='partial'?'<span class="pill warn">частично оплачен</span>':isCOD(o)?'<span class="pill warn">при получении</span>':''}${!['delivered','cancelled'].includes(o.stage)?(needKaspiCode(o)?'<span class="pill bad">🔑 нужен код Kaspi</span>':kaspiAsk(o)?'<span class="pill warn">⚠️ Kaspi: уточнить</span>':''):''}${shipPill(o)||(o.delivery==='install'?'<span class="pill">с подключением</span>':'')}${o.incident?'<span class="pill bad">инцидент</span>':''}</div>
    <div class="t2">${esc(sub)}</div></div>
    <div class="side">${by}<div>${ago(o.stageAt||o.createdAt)}</div></div></button>`;
 }
@@ -1619,9 +1623,9 @@ function orderText(o){
   L.push('',`💰 *Сумма: ${money(o.amount)}*`);
   if(o.deliveryFee&&o.delivery!=='pickup')L.push(`🚚 Доставка: ${money(o.deliveryFee)}`);
   if(o.payType==='mixed'&&o.mixCash)L.push(`🔀 ${money(o.mixCash)} наличными + ${money(o.amount-o.mixCash)} в рассрочку ${viaName(o.mixVia)}`);
-  L.push(`💳 Оплата: ${PAY[o.payType]||''}${o.paid==='partial'?` · оплачено ${money(o.prepaid)}`:o.paid==='paid'||!isCOD(o)?' · оплачено полностью':''}`);
+  L.push(`💳 Оплата: ${PAY[o.payType]||''}${o.paid==='partial'?` · оплачено ${money(o.prepaid)}`:needKaspiCode(o)?' · заказ через Kaspi Магазин':o.paid==='paid'||!isCOD(o)?' · оплачено полностью':''}`);
   if(isCOD(o))L.push(`*К оплате при получении: ${money(dueOf(o))}*`);
-  if(needKaspiCode(o))L.push(`🔑 *Оплачен через Kaspi, но нужен КОД:* курьер берёт у клиента код из Kaspi (SMS / приложение), без него деньги не поступят`);
+  if(needKaspiCode(o))L.push(`🔑 *При получении сообщите курьеру код из Kaspi* (придёт в SMS или в приложении). Без кода курьер не сможет передать заказ.`);
   if(o.delivery==='pickup')L.push(`📍 Самовывоз из шоурума, ${o.city||'Алматы'}`);
   else{L.push(`📦 ${dtOf(o.dtype)?.t||DELIV[o.delivery]||'Доставка'}: ${[o.city,o.address].filter(Boolean).join(', ')}`);if(o.deliveryDate)L.push(`🕒 ${fmtDay(o.deliveryDate)}${o.deliverySlot?', '+o.deliverySlot:''}`)}
   if(o.kaspiNum)L.push(`🧾 Заказ Kaspi: ${o.kaspiNum}`);
@@ -1689,7 +1693,7 @@ function chatText(o){
   let pay=`${PAY[o.payType]||''} ${nfmt(o.amount)}`;
   if(o.payType==='mixed'&&o.mixCash)pay+=` (${nfmt(o.mixCash)} нал + ${nfmt(o.amount-o.mixCash)} ${viaName(o.mixVia)})`;
   if(o.paid==='partial')pay+=` (предоплата ${nfmt(o.prepaid)}, остаток ${nfmt(dueOf(o))})`;
-  else if(isCOD(o))pay+=' — оплата при получении';else if(o.paid==='paid')pay+=needKaspiCode(o)?' — оплачено, НУЖЕН КОД Kaspi от клиента':' — оплачено';
+  else if(isCOD(o))pay+=' — оплата при получении';else if(o.paid==='paid')pay+=needKaspiCode(o)?` — Kaspi Магазин\n🔴🔑 ${KCODE_T}: курьер берёт код у клиента, без кода денег нет`:kaspiAsk(o)?`\n⚠️ Оплата не подтверждена, ${KASK_T}`:' — оплачено';
   L.push('',`💰Оплата - ${pay}`);
   if(o.deliveryFee&&o.delivery!=='pickup')L.push(`🚚 Доставка - ${nfmt(o.deliveryFee)}`);
   L.push(`⌛Время для доставки - ${o.deliveryDate?fmtDay(o.deliveryDate)+(o.deliverySlot?', '+o.deliverySlot:''):o.delivery==='pickup'?'самовывоз':'уточнить'}${o.delivery==='install'?' · доставка + подключение':''}`);
@@ -2437,6 +2441,7 @@ SHEET.order=id=>{
   if(canAssign()&&(WORK_ST.includes(o.stage)||['packed','shipped','delivered'].includes(o.stage)))actions+=`<button class="btn" data-act="assign" data-id="${esc(o.id)}">${o.builderId?'🔁 Переназначить':'Назначить сборщика'}</button>`;
   if(o.stage==='packed'&&canManage&&!o.courierCity)actions+=o.delivery==='pickup'?`<button class="btn good" data-act="pickup" data-id="${esc(o.id)}">Выдан клиенту</button>`:`<button class="btn primary" data-act="ship" data-id="${esc(o.id)}">Отправлен</button>`;
   if(o.stage==='shipped'&&canManage&&!o.courierCity)actions+=`<button class="btn good" data-act="delivered" data-id="${esc(o.id)}">Доставлен</button>`;
+  if(canManage&&o.stage!=='cancelled'&&needKaspiCode(o))actions+=`<button class="btn good" data-act="kcodeOk" data-id="${esc(o.id)}">${S.f.kc===o.id?'Код точно введён в Kaspi? Ещё раз':'🔑 Код Kaspi принят'}</button>`;
   if(canManage&&o.stage!=='cancelled'&&o.stage!=='delivered')actions+=`<button class="btn" data-act="editOrder" data-id="${esc(o.id)}">Изменить</button>`;
   if(canManage||S.isAdmin)actions+=`<button class="btn" data-act="warrantyPdf" data-id="${esc(o.id)}">📄 Скачать гарантию</button>`;
   if(S.isAdmin&&!S.viewAs&&!['delivered','cancelled'].includes(o.stage))actions+=`<button class="btn ${S.f.ad===o.id?'good':''}" data-act="adminDone" data-id="${esc(o.id)}">${S.f.ad===o.id?'Точно закрыть? Ещё раз':'✓ Выполнено (закрыть)'}</button>`;
@@ -2458,7 +2463,7 @@ SHEET.order=id=>{
    ${o.phone?`<dt>Телефон</dt><dd class="num copy">${esc(o.phone)}</dd>`:''}
    <dt>Город</dt><dd>${esc(o.city||'—')}${o.address?' · '+esc(o.address):''}</dd>
    <dt>Получение</dt><dd>${esc(deliveryLine(o))}</dd>
-   <dt>Оплата</dt><dd>${esc(PAY[o.payType]||'—')}${o.amount?' · <span class="num">'+money(o.amount)+'</span>':''} ${o.paid==='partial'?`<span class="pill warn">оплачено ${mln(o.prepaid||0)}, остаток ${mln(dueOf(o))}</span>`:isCOD(o)?`<span class="pill warn">при получении ${mln(dueOf(o))}</span>`:'<span class="pill good">оплачено</span>'+(needKaspiCode(o)?' <span class="pill warn">🔑 нужен код Kaspi</span>':'')}</dd>
+   <dt>Оплата</dt><dd>${esc(PAY[o.payType]||'—')}${o.amount?' · <span class="num">'+money(o.amount)+'</span>':''} ${o.paid==='partial'?`<span class="pill warn">оплачено ${mln(o.prepaid||0)}, остаток ${mln(dueOf(o))}</span>`:isCOD(o)?`<span class="pill warn">при получении ${mln(dueOf(o))}</span>`:needKaspiCode(o)?'<span class="pill bad">🔑 '+KCODE_T+'</span>':kaspiAsk(o)?'<span class="pill warn">⚠️ '+KASK_T+'</span>':'<span class="pill good">оплачено</span>'+(o.kaspiCodeOk?' <span class="pill good">🔑 код принят</span>':'')}</dd>
    ${(o.gifts||[]).length?`<dt>Подарки</dt><dd>${esc(o.gifts.join(', '))}</dd>`:''}
    <dt>Сборщик</dt><dd>${o.builderId?esc(nameOf(o.builderId)):'не назначен'}</dd>
    ${o.ship?`<dt>Отправка</dt><dd>${esc(SHIP[o.ship]||o.ship)}${o.track?' · '+esc(o.track):''}</dd>`:''}
@@ -2650,6 +2655,7 @@ SHEET.orderForm=arg=>{
      <div class="field"><label>Остаток через</label><div class="checks">${['kaspi','halyk'].map(v=>radio('mixVia',v,viaName(v),o.mixVia||'kaspi')).join('')}</div></div></div></div>
    <div class="field"><label>Статус оплаты</label><div class="checks">${radio('paid','paid','Оплачен полностью',paid)}${radio('paid','partial','Оплачен частично',paid)}${radio('paid','cod','Не оплачен (при получении)',paid)}</div>
     <div class="grid2" data-show="prepaid"><div class="field"><label for="of-pre">Уже оплачено, ₸</label><input class="inp num" id="of-pre" name="prepaid" inputmode="numeric" value="${esc(o.prepaid||'')}"></div><div class="field"><label>Остаток к оплате</label><div class="inp num" id="of-rest" style="display:flex;align-items:center">—</div></div></div></div>
+   <div class="field"><label>Kaspi по Алматы: как оплатил клиент</label><div class="checks">${(w=>radio('kaspiWay','shop','🔑 Kaspi Магазин — нужен код',w)+radio('kaspiWay','direct','Терминал / QR / счёт — деньги уже у нас',w))(o.kaspiNum||o.kaspiCode?'shop':o.kaspiCode===false?'direct':'')}</div><div class="small muted">Есть номер заказа Kaspi — значит всегда «нужен код». Для других городов не заполняйте.</div></div>
    <div class="field"><label>Подарки</label><div class="checks">${Object.keys(GIFTS).map(g=>`<label class="check"><input type="checkbox" name="gifts" value="${esc(g)}" ${(o.gifts||[]).includes(g)||(!arg?.id&&g===AUTO_GIFT)?'checked':''}>${esc(g)}</label>`).join('')}</div></div>
    <div class="field"><label for="of-sd">Дата продажи</label><input class="inp" type="date" id="of-sd" name="soldDate" required value="${esc(o.soldDate||(o.createdAt?dayKey(o.createdAt):dayKey(Date.now())))}" max="${dayKey(Date.now())}"><div class="small muted">По этой дате заказ идёт в аналитику и зарплату. Продал вчера — поставь вчера.</div></div>
    <div class="field"><label for="of-sold">Кто продал</label><select class="inp" id="of-sold" name="soldBy">${staff(['manager','admin'],o.soldBy||o.createdBy).map(m=>opt(m.id,m.name,o.soldBy||o.createdBy||whoId())).join('')}${S.team.some(m=>m.id===whoId())?'':opt(whoId(),nameOf(whoId()),o.soldBy||whoId())}</select></div>
@@ -3138,7 +3144,7 @@ const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='
 function almClientMsg(o,c){const ph=almCPhone(c);const day=(o.alm&&o.alm.day)||almDayKey();const dw=day===todayKey()?'сегодня':day===addDays(todayKey(),1)?'завтра':day;
   const first=o.client?String(o.client).trim().split(/\s+/)[0]:'';const due=almDue(o);
   const what=o.almStop?({return:'заберёт у вас возврат',exchange:'приедет по обмену',pickup:'заедет, чтобы забрать',deliver:'привезёт вам заказ'}[o.kind]||'приедет к вам'):'привезёт ваш заказ'+(o.num?' №'+o.num:'');
-  const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:'✅ Заказ оплачен — платить ничего не нужно'+(needKaspiCode(o)?'\n🔑 Курьер попросит у вас код из Kaspi (придёт SMS или в приложении Kaspi). Пожалуйста, сообщите его при получении.':''));
+  const pay=o.almStop?(due>0?`💳 К оплате наличными курьеру: ${money(due)}`:''):(due>0?`💳 К оплате при получении: ${money(due)}`:needKaspiCode(o)?'✅ Заказ оформлен через Kaspi, доплачивать не нужно\n🔑 Курьер попросит у вас код из Kaspi (придёт SMS или в приложении Kaspi). Без кода он не сможет передать заказ.':'✅ Заказ оплачен — платить ничего не нужно');
   return ['Здравствуйте'+(first?', '+first:'')+'! 👋','Это TEB GAMING.','',
    `🚚 ${dw[0].toUpperCase()+dw.slice(1)} ваш курьер ${c.name} ${what}.`,
    ALM.eta[o.id]?`🕐 Ориентировочно приедем около ${almHM(ALM.eta[o.id])}. Возможна погрешность 10–15 минут из-за пробок. Перед приездом курьер позвонит.`:`🕐 Время: ${o.deliverySlot||'в течение дня'} (перед приездом курьер позвонит)`,
@@ -3151,7 +3157,7 @@ const almStopRow=(o,i,col)=>{const g=almGeo(o);return `<div class="almstop">
   <span class="almn" style="background:${col||'#8a8f98'}">${i||'·'}</span>
   <div class="main" data-act="almFocus" data-id="${esc(o.id)}"><div class="t1">${esc(o.deliverySlot||'время не указано')} · ${almNum(o)} · ${esc(o.client||'—')}${almIsExtra(o)&&almDone(o)?'<span class="almtag">🔁 замена</span>':''}</div>
   <div class="t2">${esc(o.address||'адрес не указан')}${o.almApt?' · <b>'+esc(o.almApt)+'</b>':''}${g&&g.approx?' · <b>примерно</b>':''}</div>
-  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':(needKaspiCode(o)?'оплачено · <b>🔑 взять код Kaspi у клиента</b>':'оплачено'))} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±10–15 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
+  <div class="t2">${almIsExtra(o)&&almDone(o)?'✅ выполнен · замена — деньги не берём':almDue(o)?`взять <b>${money(almDue(o))}</b>`:(o.almStop?'ничего не брать':(needKaspiCode(o)?'🔴 <b>🔑 '+KCODE_T+'</b>':kaspiAsk(o)?'⚠️ <b>'+KASK_T+'</b>':'оплачено'))} · ${o.almStop?esc(CUST[o.kind]||''):o.delivery==='install'?'с подключением':'просто доставить'}</div>${ALM.eta[o.id]&&i?`<div class="t2">🕐 ориентировочно <b>≈${almHM(ALM.eta[o.id])}</b> (±10–15 мин)</div>`:''}${o.almWarned?'<div class="t2">✅ клиент предупреждён</div>':''}${o.almNote?`<div class="t2">📝 <b>${esc(o.almNote)}</b></div>`:''}</div>
   ${o.phone?`<a class="almtel" href="${almTel(o.phone)}" aria-label="Позвонить">📞</a>`:''}</div>`};
 VIEW.alm=()=>{
   const r=role();
@@ -3432,13 +3438,13 @@ ACT.selMode=()=>{S.selMode=!S.selMode;S.sel=new Set();S.bulkAsk=null;paint()};
 ACT.selOrd=d=>{const s=S.sel||(S.sel=new Set());s.has(d.id)?s.delete(d.id):s.add(d.id);S.bulkAsk=null;paint()};
 ACT.selAll=()=>{const btns=[...document.querySelectorAll('[data-act="selOrd"]')].map(b=>b.dataset.id);const all=btns.every(id=>S.sel.has(id));S.sel=new Set(all?[]:btns);S.bulkAsk=null;paint()};
 async function bulkSet(kind){const ids=[...(S.sel||[])];if(!ids.length)return;if(S.bulkAsk!==kind){S.bulkAsk=kind;paint();clearTimeout(ACT._bk);ACT._bk=setTimeout(()=>{S.bulkAsk=null;schedulePaint()},5000);return}
-  S.bulkAsk=null;let n=0;const now=Date.now();
-  for(const id of ids){const o=S.orders.find(x=>x.id===id);if(!o)continue;
+  S.bulkAsk=null;let n=0,kc=0;const now=Date.now();
+  for(const id of ids){const o=S.orders.find(x=>x.id===id);if(!o)continue;if(kind==='done'&&needKaspiCode(o)){kc++;continue}
     const patch=kind==='done'?{stage:'delivered',stageAt:now,history:hist(o,'Закрыт админом как выполненный')}:{stage:'cancelled',stageAt:now,history:hist(o,'Отменён админом')};
     if(await upd(doc('orders/'+id),patch))n++}
-  S.sel=new Set();S.selMode=false;toast(kind==='done'?`Закрыто как выполненные: ${n}`:`Отменено: ${n}`);paint()}
+  S.sel=new Set();S.selMode=false;toast(kind==='done'?`Закрыто как выполненные: ${n}${kc?` · без кода Kaspi не закрыто: ${kc}`:''}`:`Отменено: ${n}`);paint()}
 ACT.bulkDone=()=>bulkSet('done');ACT.bulkCancel=()=>bulkSet('cancel');
-ACT.adminDone=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(S.f.ad!==o.id){S.f.ad=o.id;clearTimeout(ACT._ad);ACT._ad=setTimeout(()=>{S.f.ad=null;schedulePaint()},5000);return schedulePaint()}
+ACT.adminDone=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(needKaspiCode(o))return toast('Нельзя закрыть: сначала возьмите код у клиента и нажмите «🔑 Код Kaspi принят»');if(S.f.ad!==o.id){S.f.ad=o.id;clearTimeout(ACT._ad);ACT._ad=setTimeout(()=>{S.f.ad=null;schedulePaint()},5000);return schedulePaint()}
   S.f.ad=null;if(await upd(doc('orders/'+o.id),{stage:'delivered',stageAt:Date.now(),history:hist(o,'Закрыт админом как выполненный')})){closeSheet();toast('Заказ закрыт как выполненный')}};
 ACT.trackLink=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;
   let t=o.trackId;
@@ -3488,7 +3494,9 @@ ACT.incFault=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;if(
 ACT.packed=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;
   const patch={stage:'packed',stageAt:Date.now(),builtAt:Date.now(),builtBy:o.builderId||whoId(),history:hist(o,'Выполнено — упаковано')};if(o.courierCity)patch.courier={...(o.courier||{}),status:'wait'};
   if(await upd(doc('orders/'+o.id),patch)){sysChat(`✅ №${o.num} выполнен (${nameOf(o.builderId)}), упакован${o.courierCity?' → курьер '+o.courierCity:''}`);toast('Готово к отправке')}};
-ACT.delivered=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;await upd(doc('orders/'+o.id),{stage:'delivered',stageAt:Date.now(),history:hist(o,'Доставлен')})};
+ACT.kcodeOk=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(S.f.kc!==o.id){S.f.kc=o.id;clearTimeout(ACT._kc);ACT._kc=setTimeout(()=>{S.f.kc=null;schedulePaint()},5000);return schedulePaint()}
+  S.f.kc=null;const ok={at:Date.now(),by:whoId()};if(await upd(doc('orders/'+o.id),{kaspiCodeOk:ok,history:hist(o,'Код Kaspi принят')})){toast('Код принят ✅');relayOrderEdit({...o,kaspiCodeOk:ok},'код Kaspi принят')}};
+ACT.delivered=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(needKaspiCode(o))return toast('Нельзя закрыть: сначала возьмите код у клиента и нажмите «🔑 Код Kaspi принят»');await upd(doc('orders/'+o.id),{stage:'delivered',stageAt:Date.now(),history:hist(o,'Доставлен')})};
 ACT.cancelOrder=async(d,el)=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='Точно отменить?';return}
   const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{stage:'cancelled',stageAt:Date.now(),history:hist(o,'Отменён')})){toast('Заказ отменён');relayOrderEdit({...o,stage:'cancelled'},'отменён')}};
 ACT.incStatus=async d=>{const i=S.incidents.find(x=>x.id===d.id);if(!i)return;
@@ -3596,7 +3604,7 @@ function wizFinish(auto){const {pre,a}=S.wiz;const h=wizHow(a);const ml={termina
  if(a.pcColor)nl.push('Цвет компа: '+a.pcColor);
  if(a.perColor)nl.push('Цвет периферии: '+a.perColor);
  const f={...pre,client:a.client||'',phone:a.phone||'',city:wizCity(a),delivery:h.delivery,dtype:h.dtype,address:h.delivery==='pickup'?'':(a.addr||''),
-  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',creo:a.creo||pre.creo||'',...(kCode?{kaspiCode:true}:{}),note:nl.join('\n')};
+  deliveryDate:h.delivery==='pickup'?'':(a.date||''),deliverySlot:h.delivery==='pickup'?'':(a.slot||''),paid:h.cod?'cod':(a.pay==='partial'?'partial':'paid'),prepaid:a.pay==='partial'?(+String(a.prepaid||'').replace(/\D/g,'')||0):0,kaspiNum:a.kaspi||'',creo:a.creo||pre.creo||'',...(kCode?{kaspiCode:true}:a.pay==='full'?{kaspiCode:false}:{}),note:nl.join('\n')};
  {const pc=String(a.pcColor||'').toLowerCase();const fam=/a310/i.test(pre.caseModel||'')?'A310':'WaterCube';
   if(/бел|white/.test(pc))f.caseModel=fam+' White';else if(/чер|чёр|black/.test(pc))f.caseModel=fam+' Black'}
  S.wiz=null;openSheet('orderForm',{prefill:f,wiz:1});if(auto)setTimeout(()=>{const fm=document.querySelector('#sheet form[data-form="order"]');if(fm&&fm.checkValidity())fm.requestSubmit()},60)}
@@ -3612,7 +3620,7 @@ SHEET.wiz=()=>{if(!S.wiz)return null;const a=S.wiz.a,st=wizSteps(a),k=st[Math.mi
  else if(k==='how')body=choice('Как будем доставлять?',wizOpts(a).map(x=>[x.id,x.t]),a.how);
  else if(k==='addr')body=inp('Полный адрес доставки',`<textarea class="inp" name="addr" rows="3" required autofocus placeholder="улица, дом, кв., подъезд, этаж, домофон">${esc(a.addr||'')}</textarea>`);
  else if(k==='when')body=inp(h.delivery==='pickup'?'Когда клиент заберёт?':'Когда доставить?',`<input class="inp" type="date" name="date" required min="${todayKey()}" value="${esc(a.date||'')}"><div class="checks"><button type="button" class="chip" data-act="wizDate" data-d="0">Сегодня</button><button type="button" class="chip" data-act="wizDate" data-d="1">Завтра</button><button type="button" class="chip" data-act="wizDate" data-d="2">Послезавтра</button></div><div class="field"><label>Время</label><input class="inp" name="slot" list="slotList" autocomplete="off" value="${esc(a.slot||'')}" placeholder="например 20:00–21:00"><datalist id="slotList">${SLOTS.map(x=>`<option value="${x}">`).join('')}</datalist></div>`);
- else if(k==='pay')body=choice('Клиент оплатил?',[['kaspi','Заказал с Kaspi'+(wizCity(a)==='Алматы'?' (нужен код от клиента)':' (код не нужен)')],['full','Оплатил полностью'],['partial','Оплатил частично (остаток при получении)']],a.pay);
+ else if(k==='pay')body=choice('Клиент оплатил?',[['kaspi','Заказал через Kaspi Магазин'+(wizCity(a)==='Алматы'?' (🔑 нужен код от клиента)':' (код не нужен)')],['full','Оплатил нам полностью (терминал / наличные)'],['partial','Оплатил частично (остаток при получении)']],a.pay);
  else if(k==='method')body=choice(a.pay==='partial'?'Чем внёс предоплату?':'Чем оплатил?',[['terminal','Терминал'],['cash','Наличные']],a.method);
  else if(k==='prepaid')body=inp('Сколько внёс, ₸?',`<input class="inp num" name="prepaid" inputmode="numeric" required autofocus value="${esc(a.prepaid||'')}">`,'Остаток посчитается сам');
  else if(k==='kaspi')body=inp('Код (номер) заказа Kaspi',`<input class="inp num" name="kaspi" inputmode="numeric" required autofocus value="${esc(a.kaspi||'')}">`);
@@ -4053,6 +4061,9 @@ FORM.order=async(fd,f)=>{
     discount:r.payType==='cash'&&r.discount,mixCash:r.payType==='mixed'?r.mixCash:0,mixVia:r.payType==='mixed'?r.mixVia:'',soldDate:fd.get('soldDate')||dayKey(Date.now()),qty:r.qty,amount:num(fd.get('amount'))||0,amountManual:f.dataset.manual==='1',gifts:fd.getAll('gifts'),urgent:!!fd.get('urgent'),soldBy:fd.get('soldBy')||whoId(),creo:fd.get('creo')||''};
   if(!id&&!data.creo)return toast('Выберите код крео (или «НЕТ»)');
   if(!id&&!data.gifts.includes(AUTO_GIFT))data.gifts.unshift(AUTO_GIFT);
+  {const way=data.kaspiNum?'shop':(fd.get('kaspiWay')||'');data.kaspiCode=null;
+   if(kaspiAlm(data)){if(way==='shop')data.kaspiCode=true;else if(way==='direct')data.kaspiCode=false;
+    else if(['kaspi','kaspi_inst'].includes(data.payType))return toast('Kaspi по Алматы: выберите «Kaspi Магазин — нужен код» или «Терминал / QR / счёт»')}}
   if(!data.amount)return toast('Укажите сумму заказа');
   data.courierCity=r.paid!=='paid'&&r.delivery!=='pickup'&&CITIES.includes(r.city)?r.city:null;
   if(r.paid==='partial'&&!data.prepaid)return toast('Укажите, сколько уже оплачено');
