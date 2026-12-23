@@ -1414,9 +1414,9 @@ function dayText(day){const adm=S.isAdmin&&!S.viewAs;
   const all=S.orders.filter(o=>saleDay(o)===day).sort((a,b)=>(+a.num||0)-(+b.num||0)||(a.createdAt||0)-(b.createdAt||0));
   const ok=all.filter(o=>o.stage!=='cancelled'),cn=all.filter(o=>o.stage==='cancelled');let sum=0,mg=0,pcs=0;
   const rows=ok.map(o=>{sum+=+o.amount||0;pcs+=+o.qty||1;const m0=S.margins[o.id]?.margin,sg=suggestMargin(o);const m=m0!=null?+m0:sg;if(m!=null)mg+=m;
-    const pay=(PAY[o.payType]||'')+' '+nfmt(o.amount)+(o.payType==='mixed'&&o.mixCash?` (${nfmt(o.mixCash)} нал + ${nfmt(o.amount-o.mixCash)} ${viaName(o.mixVia)})`:'')+(o.paid==='partial'?`, предоплата ${nfmt(o.prepaid)}`:isCOD(o)?', при получении':needKaspiCode(o)?', Kaspi Магазин, нужен код':kaspiAsk(o)?', оплату уточнить':', оплачено');
-    return [`№${o.num}`,(o.product||kitOf(o.kitId)?.name||'')+((+o.qty||1)>1?` × ${o.qty} шт`:'')+(/white/i.test(o.caseModel||'')?', белый':''),o.city||'',pay,o.delivery==='pickup'?'самовывоз':(dtOf(o.dtype)?.s||DELIV[o.delivery]||''),o.deliveryDate?'доставка '+o.deliveryDate.slice(8,10)+'.'+o.deliveryDate.slice(5,7):'',o.kaspiNum?'Kaspi '+o.kaspiNum:(o.phone||''),o.creo?'крео '+o.creo:'',o.soldBy?nameOf(o.soldBy):'',adm&&m!=null?`маржа ${nfmt(m)}${m0!=null?'':' (оценка)'}`:''].filter(Boolean).join(' | ')});
-  return [`ПРОДАЖИ ${day.slice(8,10)}.${day.slice(5,7)}.${day.slice(0,4)}: ${ok.length}${pcs!==ok.length?` (ПК: ${pcs})`:''}`,`Сумма ${nfmt(sum)}${adm&&mg?` · маржа ≈ ${nfmt(mg)}`:''}`,'',...rows,...(cn.length?['','Отменены: '+cn.map(o=>'№'+o.num).join(', ')]:[])].join('\n')}
+    const c=chatText(o);const x=[];if(o.creo&&!/крео/i.test(c))x.push('🎬 Крео - '+creoName(o.creo));if(adm&&m!=null)x.push(`📈 Маржа - ${nfmt(m)}${m0!=null?'':' (оценка)'}`);
+    return c.trimEnd()+(x.length?'\n'+x.join('\n'):'')});
+  return [`ПРОДАЖИ ${day.slice(8,10)}.${day.slice(5,7)}.${day.slice(0,4)}: ${ok.length}${pcs!==ok.length?` (ПК: ${pcs})`:''}`,`Сумма ${nfmt(sum)}${adm&&mg?` · маржа ≈ ${nfmt(mg)}`:''}`,'',rows.join('\n\n————————————\n\n'),...(cn.length?['','Отменены: '+cn.map(o=>'№'+o.num).join(', ')]:[])].join('\n')}
 VIEW.orders=()=>{
   const f=S.f.orders,q=(S.f.ordersQ||'').toLowerCase().trim();
   const active=o=>!['delivered','cancelled'].includes(o.stage);
