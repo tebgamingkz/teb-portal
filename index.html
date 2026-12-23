@@ -1409,6 +1409,14 @@ VIEW.tasks=()=>{
   <div class="muted small">${adm?'Ставьте задачи менеджерам на свободное время — они увидят их в этой вкладке.':'Свободны от чатов? Берите задачи отсюда и отмечайте, что сделано.'}</div>
   ${open.length?open.map(card).join(''):'<div class="panel empty">Открытых задач нет.</div>'}
   ${done.length?`<div class="section-h"><h2>Выполненные</h2></div>${done.map(card).join('')}`:''}`};
+/* Все продажи дня одним сообщением: вставить в чат для учёта. Маржа — только у админа */
+function dayText(day){const adm=S.isAdmin&&!S.viewAs;
+  const all=S.orders.filter(o=>saleDay(o)===day).sort((a,b)=>(+a.num||0)-(+b.num||0)||(a.createdAt||0)-(b.createdAt||0));
+  const ok=all.filter(o=>o.stage!=='cancelled'),cn=all.filter(o=>o.stage==='cancelled');let sum=0,mg=0,pcs=0;
+  const rows=ok.map(o=>{sum+=+o.amount||0;pcs+=+o.qty||1;const m0=S.margins[o.id]?.margin,sg=suggestMargin(o);const m=m0!=null?+m0:sg;if(m!=null)mg+=m;
+    const pay=(PAY[o.payType]||'')+' '+nfmt(o.amount)+(o.payType==='mixed'&&o.mixCash?` (${nfmt(o.mixCash)} нал + ${nfmt(o.amount-o.mixCash)} ${viaName(o.mixVia)})`:'')+(o.paid==='partial'?`, предоплата ${nfmt(o.prepaid)}`:isCOD(o)?', при получении':needKaspiCode(o)?', Kaspi Магазин, нужен код':kaspiAsk(o)?', оплату уточнить':', оплачено');
+    return [`№${o.num}`,(o.product||kitOf(o.kitId)?.name||'')+((+o.qty||1)>1?` × ${o.qty} шт`:'')+(/white/i.test(o.caseModel||'')?', белый':''),o.city||'',pay,o.delivery==='pickup'?'самовывоз':(dtOf(o.dtype)?.s||DELIV[o.delivery]||''),o.deliveryDate?'доставка '+o.deliveryDate.slice(8,10)+'.'+o.deliveryDate.slice(5,7):'',o.kaspiNum?'Kaspi '+o.kaspiNum:(o.phone||''),o.creo?'крео '+o.creo:'',o.soldBy?nameOf(o.soldBy):'',adm&&m!=null?`маржа ${nfmt(m)}${m0!=null?'':' (оценка)'}`:''].filter(Boolean).join(' | ')});
+  return [`ПРОДАЖИ ${day.slice(8,10)}.${day.slice(5,7)}.${day.slice(0,4)}: ${ok.length}${pcs!==ok.length?` (ПК: ${pcs})`:''}`,`Сумма ${nfmt(sum)}${adm&&mg?` · маржа ≈ ${nfmt(mg)}`:''}`,'',...rows,...(cn.length?['','Отменены: '+cn.map(o=>'№'+o.num).join(', ')]:[])].join('\n')}
 VIEW.orders=()=>{
   const f=S.f.orders,q=(S.f.ordersQ||'').toLowerCase().trim();
   const active=o=>!['delivered','cancelled'].includes(o.stage);
@@ -1422,7 +1430,7 @@ VIEW.orders=()=>{
     const mg=ok.reduce((a,o)=>a+(S.margins[o.id]?.margin!=null?+S.margins[o.id].margin:(suggestMargin(o)||0)),0);
     daySum=`<div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline"><b>${esc(fmtDay(day))}</b><span><b class="num">${ok.length}</b> ${ok.length%10===1&&ok.length%100!==11?'продажа':(ok.length%10>=2&&ok.length%10<=4&&(ok.length%100<10||ok.length%100>=20)?'продажи':'продаж')}</span>${cn?`<span class="muted">отменено ${cn}</span>`:''}${adm?`<span class="muted">сумма <b class="num">${esc(money(ok.reduce((a,o)=>a+(+o.amount||0),0)))}</b></span><span class="muted">маржа ≈ <b class="num">${esc(money(mg))}</b></span>`:''}</div>`}
   const dayBar=`<div class="chips" style="align-items:center"><input class="inp" type="date" id="ordersDay-${esc(day||'x')}" data-input="ordersDay" value="${esc(day)}" max="${esc(tK)}" style="width:auto;min-width:150px" aria-label="Заказы за дату">
-    <button class="chip" data-act="ordersDay" data-v="${esc(tK)}" aria-pressed="${day===tK}">Сегодня</button><button class="chip" data-act="ordersDay" data-v="${esc(yK)}" aria-pressed="${day===yK}">Вчера</button>${day?`<button class="chip" data-act="ordersDay" data-v="">✕ Все даты</button>`:''}</div>`;
+    <button class="chip" data-act="ordersDay" data-v="${esc(tK)}" aria-pressed="${day===tK}">Сегодня</button><button class="chip" data-act="ordersDay" data-v="${esc(yK)}" aria-pressed="${day===yK}">Вчера</button>${day?`<button class="chip" data-act="ordersDay" data-v="">✕ Все даты</button><button class="chip" data-act="copyDay" data-v="${esc(day)}">📋 Скопировать продажи дня</button>`:''}</div>`;
   const rowFor=o=>sm?`<div class="selwrap ${sel.has(o.id)?'on':''}"><span class="selbox">${sel.has(o.id)?'✓':''}</span>${orderRow(o).replace('data-act="openOrder"','data-act="selOrd"')}</div>`:orderRow(o);
   const bar=sm?`<div class="selbar"><span><b class="num">${sel.size}</b> выбрано</span><button class="btn sm" data-act="selAll">${list.length&&list.every(o=>sel.has(o.id))?'Снять все':'Выбрать все'}</button><span class="spacer"></span>
     <button class="btn sm danger" data-act="bulkCancel" ${sel.size?'':'disabled'}>${S.bulkAsk==='cancel'?'Точно отменить?':'Отменить'}</button>
@@ -3511,6 +3519,7 @@ ACT.unuseBlank=async(d,el)=>{if(!S.isAdmin||S.viewAs)return;const o=S.orders.fin
   if(!await upd(doc('stock/'+bid),{status:'ready',orderId:null,orderNum:'',usedAt:null,usedBy:null}))return;
   if(await upd(doc('orders/'+o.id),{blankId:null,blankNum:null,history:hist(o,'Заготовка '+bn+' возвращена в готовые (заказ закрыт другим ПК)')})){toast('Заготовка '+bn+' снова в готовых')}};
 ACT.payProofClear=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;if(await upd(doc('orders/'+o.id),{payProof:null,history:hist(o,'Подтверждение оплаты снято')}))toast('Снято')};
+ACT.copyDay=d=>{const day=d.v||dayKey(Date.now());copyText(dayText(day),'Продажи дня скопированы — вставьте в чат')};
 ACT.exportOrders=()=>{if(!S.isAdmin||S.viewAs)return;
   const H=['Номер','Дата продажи','Kaspi №','Клиент','Телефон','Товар','Город','Получение','Оплата','Сумма','Оплачено','Предоплата','Остаток','Этап','Курьер статус','Оплата у курьера','Сдано как','Заготовка','Склад списан','Оплата подтв.','Подтв. ссылка'];
   const q=v=>{v=v==null?'':String(v).replace(/\r?\n/g,' ');return /[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
