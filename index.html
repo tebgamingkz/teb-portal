@@ -3323,7 +3323,7 @@ ACT.dgCap=async d=>{const n=+d.v||3;try{localStorage.setItem('teb.dg.cap',String
 /* публичная ссылка на расписание: документ track/<секрет>, читается без входа, без телефонов */
 const DG_BASE='https://tebgamingkz.github.io/teb-portal/dostavka/?t=';
 let _dgSig='',_dgT=0;
-const dgPub=o=>({n:String(o.num||''),s:o.deliverySlot||'',c:String(o.client||'').trim().split(/\s+/)[0]||'',a:o.address||'',p:o.product||'',st:o.stage,stT:stage(o).t,i:o.delivery==='install'?1:0,col:o.caseModel||'',due:o.paid==='paid'?0:dueOf(o),pay:o.paid==='paid'?'оплачен':o.paid==='partial'?'предоплата '+(+o.prepaid||0):'оплата при получении',q:+o.qty||1});
+const dgPub=o=>({n:String(o.num||''),s:o.deliverySlot||'',c:String(o.client||'').trim().split(/\s+/)[0]||'',a:o.address||'',p:o.product||'',st:o.stage,stT:stage(o).t,i:o.delivery==='install'?1:0,col:o.caseModel||'',due:o.paid==='paid'?0:dueOf(o),pay:o.paid==='paid'?'оплачен':o.paid==='partial'?'предоплата '+(+o.prepaid||0):'оплата при получении',q:+o.qty||1,kc:needKaspiCode(o)?1:0});
 function dgSync(force){const tk=S.config.dgToken;if(!tk||!S.loaded.has('orders'))return;const t=todayKey();const days={};
   for(const D of [t,addDays(t,1)]){const x=dgBuild(D);const cells={};DG_ST.forEach(h=>cells['h'+h]=x.cells[h].map(dgPub));days[D]={cells,loose:x.loose.map(dgPub)}}
   const body={kind:'dgrid',v:2,cap:dgCap(),slots:DG_ST.map(h=>({h,l:dgLbl(h)})),days};const g=JSON.stringify(body);if(!force&&g===_dgSig)return;_dgSig=g;

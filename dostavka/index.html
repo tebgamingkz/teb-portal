@@ -34,6 +34,8 @@ h1{font-size:24px;line-height:1.15;margin:4px 0 2px}
 .act button{flex:1;font:inherit;font-weight:800;border:0;border-radius:10px;padding:12px;background:var(--ok);color:#0d2416}
 .act button.undo{background:var(--panel);color:var(--mut);border:1px solid var(--line);font-weight:600}
 .o.done summary b{text-decoration:line-through;opacity:.7}
+.kc{margin:0 11px 10px;padding:9px 11px;border-radius:10px;background:rgba(240,179,90,.16);color:var(--warn);font-weight:700;font-size:14.5px}
+.pill.kc2{background:rgba(240,179,90,.18);color:var(--warn)}
 .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
 .sum div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .sum b{display:block;font-size:20px}
@@ -63,7 +65,7 @@ function lbl(h){h=+h;return h===24?'00:00<br>02:00':(h<10?'0':'')+h+':00<br>'+(h
 var OPEN={};
 function ord(o){var map=o.a?'https://2gis.kz/almaty/search/'+encodeURIComponent(o.a):'';
   var dn=(DATA.done||{})[o.n];
-  return '<details class="o'+(dn||o.st==='delivered'?' done':'')+'" data-n="'+esc(o.n)+'"'+(OPEN[o.n]?' open':'')+'><summary><b>№'+esc(o.n)+'</b><span class="who">'+esc([o.s,o.c].filter(Boolean).join(' · ')||'время не указано')+'</span>'+(o.st==='delivered'||dn?'<span class="pill">доставлен'+(dn?' '+hm(dn):'')+'</span>':'')+'</summary><dl>'
+  return '<details class="o'+(dn||o.st==='delivered'?' done':'')+'" data-n="'+esc(o.n)+'"'+(OPEN[o.n]?' open':'')+'><summary><b>№'+esc(o.n)+'</b><span class="who">'+esc([o.s,o.c].filter(Boolean).join(' · ')||'время не указано')+'</span>'+(o.kc&&!dn?'<span class="pill kc2">код Kaspi</span>':'')+(o.st==='delivered'||dn?'<span class="pill">доставлен'+(dn?' '+hm(dn):'')+'</span>':'')+'</summary>'+(o.kc?'<div class="kc">🔑 Нужен код Kaspi: возьмите код у клиента и передайте менеджеру. Без кода заказ не закроется.</div>':'')+'<dl>'
    +'<dt>Время</dt><dd>'+esc(o.s||'не указано')+'</dd>'
    +'<dt>Клиент</dt><dd>'+esc(o.c||'—')+'</dd>'
    +'<dt>Что везём</dt><dd>'+esc(o.p||'—')+(o.q>1?' × '+o.q:'')+(o.col?' · '+esc(o.col):'')+'</dd>'
@@ -73,7 +75,8 @@ function ord(o){var map=o.a?'https://2gis.kz/almaty/search/'+encodeURIComponent(
    +'<dt>Статус</dt><dd>'+esc(o.stT||o.st||'—')+'</dd></dl>'
    +(o.st==='delivered'?'':dn?'<div class="act"><button class="undo" data-undo="'+esc(o.n)+'">Отменить отметку «Доставлено»</button></div>':'<div class="act"><button data-done="'+esc(o.n)+'">✅ Доставлено</button></div>')+'</details>'}
 function hm(ts){return new Date(ts+5*3600e3).toISOString().slice(11,16)}
-function mark(n,on){if(!/^[\w-]{1,12}$/.test(n))return;if(on&&!confirm('Заказ №'+n+' доставлен клиенту?'))return;
+function mark(n,on){if(!/^[\w-]{1,12}$/.test(n))return;var need=false;try{var dd=(DATA.days||{});Object.keys(dd).forEach(function(k){var x=dd[k];Object.keys(x.cells||{}).forEach(function(c){(x.cells[c]||[]).forEach(function(o){if(o.n===n&&o.kc)need=true})});(x.loose||[]).forEach(function(o){if(o.n===n&&o.kc)need=true})})}catch(e){}
+  if(on&&!confirm('Заказ №'+n+' доставлен клиенту?'+(need?'\n\nНе забудьте: нужен код Kaspi от клиента, передайте его менеджеру.':'')))return;
   var u={};u['done.'+n]=on?Date.now():firebase.firestore.FieldValue.delete();
   DB.doc('track/'+TOKEN).update(u).catch(function(){alert('Не получилось сохранить отметку. Проверьте интернет или напишите менеджеру.')})}
 function render(){var el=document.getElementById('app');if(!DATA)return;
