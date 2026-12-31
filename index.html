@@ -188,6 +188,12 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .almstop .t2{font-size:13px;color:var(--muted)}
 .almtel{flex:none;text-decoration:none;font-size:20px;padding:4px 6px}
 .almmove{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px 34px}
+.dgrow{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--good);border-radius:12px;background:var(--surface);margin-top:6px}
+.dgrow.part{border-left-color:var(--warn)}.dgrow.full{border-left-color:var(--bad)}.dgrow.past{opacity:.55}
+.dgt{font-weight:800;font-variant-numeric:tabular-nums}.dgt small{display:block;font-weight:600;color:var(--muted);margin-top:2px}
+.dgo{display:block;width:100%;text-align:left;background:var(--surface2);border:0;border-radius:8px;padding:7px 9px;margin-bottom:4px;color:var(--fg);font:inherit;cursor:pointer}
+.dgo .muted{font-size:12px}.dgfree{color:var(--good);font-size:13px;font-weight:600}.dgrow.full .dgfree{color:var(--bad)}
+@media(max-width:520px){.dgrow{grid-template-columns:86px 1fr}}
 .chip.sm{padding:4px 10px;font-size:12px}
 .almroute{margin-top:12px}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -588,6 +594,7 @@ const IC={
  money:'<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6 9.5v.1M18 15.5v.1"/>',
  team:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/>',
  sched:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ dgrid:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M3 15h18M9 10v11M15 10v11"/>',
  calc:'<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5v3.5M8.5 18h.01M12 18h.01"/>',
  notes:'<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8.5 12h7M8.5 15.5h7M8.5 8.5h3"/>',
  more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
@@ -754,12 +761,12 @@ const num=i.orderNum||o?.num||'';const cy=i.city||o?.city||'',ad=i.address||o?.a
 return `${head}${i.item?' '+i.item:''}${num?' по заказу №'+num:''}\n\n❗ Причина: ${i.title||'—'}\n\n🏙️ Адрес: ${addr||'—'}\n📞 Номер: ${ph||'—'}\n⌛ Время - ${i.when||'уточним днем завтра'}\n\n✅ TEB GAMING — гарантия на связи`}
 const SHIP={kaspi:'Kaspi Доставка',indrive:'InDrive',pickup:'Самовывоз',courier:'Наш курьер'};
 const WEEK=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const TAB_T={tasks:'Задачи',exp:'Расходы',dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',avail:'Наличие',stock:'Склад',money:'Финансы',team:'Команда',sched:'График'};
+const TAB_T={tasks:'Задачи',exp:'Расходы',dash:'Сводка',orders:'Заказы',pre:'Предзаказы',notes:'Заметки',calc:'Калькулятор',mchat:'Чат менеджеров',pay:'Зарплата',bpay:'Зарплата',crm:'CRM',build:'Сборка',inc:'Инциденты',chat:'Чат сборки',courier:'Доставки',alm:'Доставка Алматы',avail:'Наличие',stock:'Склад',money:'Финансы',team:'Команда',sched:'График',dgrid:'Доставки по времени'};
 const TAB_TRUCK={dash:'Бортовик',orders:'Грузы',pre:'Бронь рейса',notes:'Путевой лист',calc:'Тариф',mchat:'Рация менеджеров',pay:'Рейсовые',bpay:'Рейсовые',build:'Погрузка',inc:'ДТП и поломки',chat:'Рация CB',courier:'Рейсы',alm:'Маршруты',stock:'Терминал',money:'Касса',team:'Автоколонна',sched:'Смены'};
 const tabT=t=>(typeof SKIN!=='undefined'&&SKIN==='truck'&&TAB_TRUCK[t])||TAB_T[t];
 const ROLE_TABS={
- admin:['dash','orders','alm','pre','notes','avail','stock','build','money','exp','pay','tasks','team','calc','mchat','inc','chat','courier'],
- manager:['notes','orders','pre','calc','avail','stock','mchat','pay','tasks','build','inc','sched'],
+ admin:['dash','orders','dgrid','alm','pre','notes','avail','stock','build','money','exp','pay','tasks','team','calc','mchat','inc','chat','courier'],
+ manager:['notes','orders','dgrid','pre','calc','avail','stock','mchat','pay','tasks','build','inc','sched'],
  builder:['build','alm','bpay','inc','sched'],
  courier:['courier','alm','sched']};
 
@@ -3276,6 +3283,38 @@ ACT.almPick=d=>{ALM.pick=d.id;paint();window.scrollTo(0,0)};
 ACT.almPickOff=()=>{ALM.pick=null;paint()};
 ACT.almRetry=d=>{ALM.tried[d.id]=0;const o=almFind(d.id);if(o)upd(almRef(o),{geo:null}).then(()=>{ALM.q.push(d.id);almQueue();toast('Ищу адрес…')})};
 ACT.almFocus=d=>{const o=almFind(d.id);const g=o&&almGeo(o);if(g&&ALM.map){ALM.map.setView([g.lat,g.lng],15);window.scrollTo(0,0)}};
+/* ── Доставки по времени: сетка занятости по Алматы ── */
+const DG={day:'today'};
+const DG_ST=[10,12,14,16,18,20,22,24];
+const dgCap=()=>{try{return +localStorage.getItem('teb.dg.cap')||3}catch(e){return 3}};
+const dgLbl=h=>h===24?'00:00–02:00':h===22?'22:00–00:00':`${pad(h)}:00–${pad(h+2)}:00`;
+const dgHour=o=>{const m=/(\d{1,2})(?:\s*[:.]\s*\d{2})?/.exec(String(o.deliverySlot||''));if(!m)return null;const h=+m[1];return h>=0&&h<24?h:null};
+const dgOk=o=>ALM_RE.test(o.city||'')&&o.delivery!=='pickup'&&o.stage!=='cancelled'&&!['zammler','indrive'].includes(o.dtype||'');
+const dgDayKey=()=>DG.day==='tomorrow'?addDays(todayKey(),1):todayKey();
+function dgBuild(D){const cells={};DG_ST.forEach(h=>cells[h]=[]);const loose=[];const nx=addDays(D,1);const isToday=D===todayKey();
+  for(const o of S.orders){if(!dgOk(o))continue;const h=dgHour(o);
+    if(o.deliveryDate===D&&h!==null&&h>=6){const st=h<10?10:h>=22?22:h-(h%2);cells[st].push(o)}
+    else if(o.deliveryDate===nx&&h!==null&&h<6)cells[24].push(o);
+    else if(o.deliveryDate===D&&h===null)loose.push(o);
+    else if(isToday&&!o.deliveryDate&&!['delivered','shipped'].includes(o.stage))loose.push(o)}
+  return{cells,loose}}
+const dgRow=o=>`<button class="dgo" data-act="openOrder" data-id="${esc(o.id)}"><b>№${esc(o.num||'—')}</b> · ${esc(o.deliverySlot||'')} · ${esc(o.client||'—')}${o.stage==='delivered'?' <span class="pill good">доставлен</span>':o.stage==='packed'?' <span class="pill warn">упакован</span>':''}<div class="muted">${esc([o.product,o.address].filter(Boolean).join(' · ')||'адрес не указан')}</div></button>`;
+VIEW.dgrid=()=>{const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(D);const can=['admin','manager'].includes(role());
+  const nowH=new Date().getHours();const isToday=D===todayKey();
+  const cnt=k=>{const x=dgBuild(k);return DG_ST.reduce((a,h)=>a+x.cells[h].length,0)+x.loose.length};
+  const used=DG_ST.reduce((a,h)=>a+Math.min(cap,cells[h].length),0);const total=DG_ST.length*cap;
+  return `<div class="section-h"><h2>Доставки по времени</h2><span class="spacer"></span><span class="pill">занято ${used} из ${total}</span></div>
+  <div class="chips"><button class="chip" data-act="dgDay" data-v="today" aria-pressed="${DG.day==='today'}">Сегодня · ${cnt(todayKey())}</button><button class="chip" data-act="dgDay" data-v="tomorrow" aria-pressed="${DG.day==='tomorrow'}">Завтра · ${cnt(addDays(todayKey(),1))}</button><span class="spacer"></span>${[2,3,4].map(n=>`<button class="chip sm" data-act="dgCap" data-v="${n}" aria-pressed="${cap===n}">${n} курьера</button>`).join('')}</div>
+  <div class="hint">Алматы, ${fmtDay(D)}. Окно 2 часа на доставку с подключением. Время ставится в заказе: «Изменить» → дата и время доставки, или кнопками ниже.</div>
+  ${DG_ST.map(h=>{const a=cells[h];const free=cap-a.length;const past=isToday&&h!==24&&h+2<=nowH;
+    return `<div class="dgrow ${free<=0?'full':a.length?'part':''} ${past?'past':''}"><div class="dgt">${dgLbl(h)}<small>${a.length} из ${cap}</small></div><div>${a.map(dgRow).join('')}<div class="dgfree">${free>0?`свободно: ${free}`:free<0?`перебор на ${-free}`:'занято'}</div></div></div>`}).join('')}
+  <div class="section-h"><h2>Без времени</h2><span class="spacer"></span><span class="pill ${loose.length?'warn':''}">${loose.length}</span></div>
+  ${loose.length?loose.map(o=>`<div class="panel" style="margin-top:6px">${dgRow(o)}${can?`<div class="chips">${DG_ST.map(h=>{const f=cap-cells[h].length;return `<button class="chip sm" data-act="dgSet" data-id="${esc(o.id)}" data-h="${h}"${f<=0?' style="opacity:.5"':''}>${dgLbl(h).slice(0,5)}${f<=0?' ✕':''}</button>`}).join('')}</div>`:''}</div>`).join(''):'<div class="panel empty">Все доставки на этот день расставлены по времени.</div>'}`};
+ACT.dgDay=d=>{DG.day=d.v;paint()};
+ACT.dgCap=d=>{try{localStorage.setItem('teb.dg.cap',String(+d.v||3))}catch(e){}paint()};
+ACT.dgSet=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const h=+d.h;const D=dgDayKey();const date=h===24?addDays(D,1):D;const slot=dgLbl(h);
+  if(dgBuild(D).cells[h].length>=dgCap()&&!confirm(`Окно ${slot} уже занято. Всё равно поставить?`))return;
+  if(await upd(doc('orders/'+o.id),{deliveryDate:date,deliverySlot:slot,history:hist(o,`Доставка: ${fmtDay(date)} ${slot}`)}))toast(`№${o.num}: ${fmtDay(date)} ${slot}`)};
 ACT.almMode=()=>{try{localStorage.setItem('teb.alm.auto',almManual()?'1':'0')}catch(e){}ALM.ov={};if(ALM.day==='nodate'||ALM.day==='all')ALM.day='today';paint()};
 ACT.almClear=()=>{const ex=almExtra();const k=ALM.day==='tomorrow'?addDays(todayKey(),1):todayKey();Object.keys(ex).forEach(id=>{if(ex[id]===k)delete ex[id]});almSaveExtra();ALM.ov={};paint();toast('План очищен')};
 ACT.almDelExtra=async d=>{const c=(S.almStops||[]).find(x=>x.id===d.id);if(c){try{await doc('notes/'+c.id).delete()}catch(e){toast(errText(e))}return}delete almExtra()[d.id];almSaveExtra();paint()};
