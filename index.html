@@ -1034,6 +1034,8 @@ const DATA_PATCHES=[
      if(Object.keys(d).length&&!await upd(doc('kits/'+k.id),d))return false}
    if(S.loaded.has('upgrades'))for(const u of S.upgrades.filter(u=>OLD.test(u.name||'')&&(!u.family||u.family==='Бегамот'))){if(!await upd(doc('upgrades/'+u.id),{name:String(u.name).replace(/(?:dell\s*|lenovo\s*)?(?:alienware|legion)[^,;\n]*/gi,NEW)}))return false}
    return true}},
+ {id:'o1978-delivered-2026-12-31',label:'№1978 доставлен',run:async()=>{const o=S.orders.find(x=>String(x.num)==='1978');if(!o)return false;if(['delivered','cancelled'].includes(o.stage))return true;
+   return await upd(doc('orders/'+o.id),{stage:'delivered',stageAt:Date.now(),history:hist(o,'Доставлен (отметил Адиль)')})}},
  {id:'begemot-monitor-legion-2026-12-30',label:'Бегамот: монитор снова Lenovo Legion 320 Гц 24.5" IPS',run:async()=>{if(!S.loaded.has('kits'))return false;
    const NEW='Lenovo Legion 320 Гц 24.5" IPS';const OLD=/aoc|24g50|alienware/i;const RE=/(?:dell\s*)?(?:aoc|alienware)[^,;\n]*/gi;
    for(const k of S.kits.filter(k=>!k.custom&&k.family==='Бегамот')){const d={};
