@@ -3296,7 +3296,7 @@ function dgBuild(D){const cells={};DG_ST.forEach(h=>cells[h]=[]);const loose=[];
     if(o.deliveryDate===D&&h!==null&&h>=6){const st=h<10?10:h>=22?22:h-(h%2);cells[st].push(o)}
     else if(o.deliveryDate===nx&&h!==null&&h<6)cells[24].push(o);
     else if(o.deliveryDate===D&&h===null)loose.push(o);
-    else if(isToday&&!o.deliveryDate&&!['delivered','shipped'].includes(o.stage))loose.push(o)}
+    else if(isToday&&!o.deliveryDate&&!['delivered','shipped'].includes(o.stage)&&saleDay(o)>=addDays(D,-3))loose.push(o)}
   return{cells,loose}}
 const dgRow=o=>`<button class="dgo" data-act="openOrder" data-id="${esc(o.id)}"><b>№${esc(o.num||'—')}</b> · ${esc(o.deliverySlot||'')} · ${esc(o.client||'—')}${o.stage==='delivered'?' <span class="pill good">доставлен</span>':o.stage==='packed'?' <span class="pill warn">упакован</span>':''}<div class="muted">${esc([o.product,o.address].filter(Boolean).join(' · ')||'адрес не указан')}</div></button>`;
 VIEW.dgrid=()=>{const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(D);const can=['admin','manager'].includes(role());
@@ -3305,7 +3305,7 @@ VIEW.dgrid=()=>{const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(
   const used=DG_ST.reduce((a,h)=>a+Math.min(cap,cells[h].length),0);const total=DG_ST.length*cap;
   return `<div class="section-h"><h2>Доставки по времени</h2><span class="spacer"></span><span class="pill">занято ${used} из ${total}</span></div>
   <div class="chips"><button class="chip" data-act="dgDay" data-v="today" aria-pressed="${DG.day==='today'}">Сегодня · ${cnt(todayKey())}</button><button class="chip" data-act="dgDay" data-v="tomorrow" aria-pressed="${DG.day==='tomorrow'}">Завтра · ${cnt(addDays(todayKey(),1))}</button><button class="chip" data-act="dgLink">🔗 Ссылка для чата</button><span class="spacer"></span>${[2,3,4].map(n=>`<button class="chip sm" data-act="dgCap" data-v="${n}" aria-pressed="${cap===n}">${n} курьера</button>`).join('')}</div>
-  <div class="hint">Алматы, ${fmtDay(D)}. Окно 2 часа на доставку с подключением. Время ставится в заказе: «Изменить» → дата и время доставки, или кнопками ниже.</div>
+  <div class="hint">Алматы, ${fmtDay(D)}. Окно 2 часа на доставку с подключением. Время ставится в заказе: «Изменить» → дата и время доставки, или кнопками ниже. Без даты показываем только заказы за последние 3 дня.</div>
   ${DG_ST.map(h=>{const a=cells[h];const free=cap-a.length;const past=isToday&&h!==24&&h+2<=nowH;
     return `<div class="dgrow ${free<=0?'full':a.length?'part':''} ${past?'past':''}"><div class="dgt">${dgLbl(h)}<small>${a.length} из ${cap}</small></div><div>${a.map(dgRow).join('')}<div class="dgfree">${free>0?`свободно: ${free}`:free<0?`перебор на ${-free}`:'занято'}</div></div></div>`}).join('')}
   <div class="section-h"><h2>Без времени</h2><span class="spacer"></span><span class="pill ${loose.length?'warn':''}">${loose.length}</span></div>
