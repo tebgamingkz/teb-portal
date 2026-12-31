@@ -1077,7 +1077,7 @@ async function runPatches(){if(patchBusy||!S.isAdmin||!Array.isArray(S.patchesDo
   const done=name=>{S.loaded.add(name);if(!S.ready&&['team','orders'].every(n=>S.loaded.has(n))){S.ready=true;clearTimeout(timer)}schedulePaint()};
   const subCol=(name,q,map)=>q.onSnapshot(snap=>{map(snap.docs.map(d=>({id:d.id,...d.data()})));if(!snap.metadata.fromCache)done(name);else schedulePaint()},e=>{done(name)});
   subCol('team',col('team'),a=>S.team=a.sort((x,y)=>(x.name||'').localeCompare(y.name||'','ru')));
-  subCol('orders',col('orders').orderBy('createdAt','desc').limit(500),a=>{S.orders=a;trackSync(a);setTimeout(()=>{if(typeof runPatches==='function')runPatches()},0);setTimeout(()=>{if(S.ready&&typeof almSyncUpcoming==='function')almSyncUpcoming()},4000)});
+  subCol('orders',col('orders').orderBy('createdAt','desc').limit(500),a=>{S.orders=a;trackSync(a);if(typeof dgSyncSoon==='function')dgSyncSoon();setTimeout(()=>{if(typeof runPatches==='function')runPatches()},0);setTimeout(()=>{if(S.ready&&typeof almSyncUpcoming==='function')almSyncUpcoming()},4000)});
   subCol('notes',col('notes').orderBy('updatedAt','desc').limit(1000),a=>{S.almStops=a.filter(n=>n.almStop);S.notes=a.filter(n=>!n.almStop)});
   subCol('incidents',col('incidents').orderBy('createdAt','desc').limit(200),a=>S.incidents=a);
   subCol('pre',col('leads').where('pre','==',true).limit(500),a=>S.pre=a.filter(x=>x.pre));
@@ -3286,7 +3286,7 @@ ACT.almFocus=d=>{const o=almFind(d.id);const g=o&&almGeo(o);if(g&&ALM.map){ALM.m
 /* ── Доставки по времени: сетка занятости по Алматы ── */
 const DG={day:'today'};
 const DG_ST=[10,12,14,16,18,20,22,24];
-const dgCap=()=>{try{return +localStorage.getItem('teb.dg.cap')||3}catch(e){return 3}};
+const dgCap=()=>{if(+S.config.dgCap)return +S.config.dgCap;try{return +localStorage.getItem('teb.dg.cap')||3}catch(e){return 3}};
 const dgLbl=h=>h===24?'00:00–02:00':h===22?'22:00–00:00':`${pad(h)}:00–${pad(h+2)}:00`;
 const dgHour=o=>{const m=/(\d{1,2})(?:\s*[:.]\s*\d{2})?/.exec(String(o.deliverySlot||''));if(!m)return null;const h=+m[1];return h>=0&&h<24?h:null};
 const dgOk=o=>ALM_RE.test(o.city||'')&&o.delivery!=='pickup'&&o.stage!=='cancelled'&&!['zammler','indrive'].includes(o.dtype||'');
@@ -3304,14 +3304,28 @@ VIEW.dgrid=()=>{const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(
   const cnt=k=>{const x=dgBuild(k);return DG_ST.reduce((a,h)=>a+x.cells[h].length,0)+x.loose.length};
   const used=DG_ST.reduce((a,h)=>a+Math.min(cap,cells[h].length),0);const total=DG_ST.length*cap;
   return `<div class="section-h"><h2>Доставки по времени</h2><span class="spacer"></span><span class="pill">занято ${used} из ${total}</span></div>
-  <div class="chips"><button class="chip" data-act="dgDay" data-v="today" aria-pressed="${DG.day==='today'}">Сегодня · ${cnt(todayKey())}</button><button class="chip" data-act="dgDay" data-v="tomorrow" aria-pressed="${DG.day==='tomorrow'}">Завтра · ${cnt(addDays(todayKey(),1))}</button><span class="spacer"></span>${[2,3,4].map(n=>`<button class="chip sm" data-act="dgCap" data-v="${n}" aria-pressed="${cap===n}">${n} курьера</button>`).join('')}</div>
+  <div class="chips"><button class="chip" data-act="dgDay" data-v="today" aria-pressed="${DG.day==='today'}">Сегодня · ${cnt(todayKey())}</button><button class="chip" data-act="dgDay" data-v="tomorrow" aria-pressed="${DG.day==='tomorrow'}">Завтра · ${cnt(addDays(todayKey(),1))}</button><button class="chip" data-act="dgLink">🔗 Ссылка для чата</button><span class="spacer"></span>${[2,3,4].map(n=>`<button class="chip sm" data-act="dgCap" data-v="${n}" aria-pressed="${cap===n}">${n} курьера</button>`).join('')}</div>
   <div class="hint">Алматы, ${fmtDay(D)}. Окно 2 часа на доставку с подключением. Время ставится в заказе: «Изменить» → дата и время доставки, или кнопками ниже.</div>
   ${DG_ST.map(h=>{const a=cells[h];const free=cap-a.length;const past=isToday&&h!==24&&h+2<=nowH;
     return `<div class="dgrow ${free<=0?'full':a.length?'part':''} ${past?'past':''}"><div class="dgt">${dgLbl(h)}<small>${a.length} из ${cap}</small></div><div>${a.map(dgRow).join('')}<div class="dgfree">${free>0?`свободно: ${free}`:free<0?`перебор на ${-free}`:'занято'}</div></div></div>`}).join('')}
   <div class="section-h"><h2>Без времени</h2><span class="spacer"></span><span class="pill ${loose.length?'warn':''}">${loose.length}</span></div>
   ${loose.length?loose.map(o=>`<div class="panel" style="margin-top:6px">${dgRow(o)}${can?`<div class="chips">${DG_ST.map(h=>{const f=cap-cells[h].length;return `<button class="chip sm" data-act="dgSet" data-id="${esc(o.id)}" data-h="${h}"${f<=0?' style="opacity:.5"':''}>${dgLbl(h).slice(0,5)}${f<=0?' ✕':''}</button>`}).join('')}</div>`:''}</div>`).join(''):'<div class="panel empty">Все доставки на этот день расставлены по времени.</div>'}`};
 ACT.dgDay=d=>{DG.day=d.v;paint()};
-ACT.dgCap=d=>{try{localStorage.setItem('teb.dg.cap',String(+d.v||3))}catch(e){}paint()};
+ACT.dgCap=async d=>{const n=+d.v||3;try{localStorage.setItem('teb.dg.cap',String(n))}catch(e){}
+  if(S.isAdmin){try{await doc('config/main').set({dgCap:n},{merge:true});S.config.dgCap=n}catch(e){toast(errText(e))}}else if(+S.config.dgCap&&+S.config.dgCap!==n)toast('Число курьеров меняет админ');paint();dgSyncSoon()};
+/* публичная ссылка на расписание: документ track/<секрет>, читается без входа, без телефонов */
+const DG_BASE='https://tebgamingkz.github.io/teb-portal/dostavka/?t=';
+let _dgSig='',_dgT=0;
+const dgPub=o=>({n:String(o.num||''),s:o.deliverySlot||'',c:String(o.client||'').trim().split(/\s+/)[0]||'',a:o.address||'',p:o.product||'',st:o.stage,i:o.delivery==='install'?1:0});
+function dgSync(force){const tk=S.config.dgToken;if(!tk||!S.loaded.has('orders'))return;const t=todayKey();const days={};
+  for(const D of [t,addDays(t,1)]){const x=dgBuild(D);const cells={};DG_ST.forEach(h=>cells[h]=x.cells[h].map(dgPub));days[D]={cells,loose:x.loose.map(dgPub)}}
+  const body={kind:'dgrid',cap:dgCap(),slots:DG_ST.map(h=>[h,dgLbl(h)]),days};const g=JSON.stringify(body);if(!force&&g===_dgSig)return;_dgSig=g;
+  doc('track/'+tk).set({...body,updatedAt:Date.now()}).catch(()=>{})}
+function dgSyncSoon(){clearTimeout(_dgT);_dgT=setTimeout(()=>dgSync(),1500)}
+ACT.dgLink=async()=>{let tk=S.config.dgToken;
+  if(!tk){if(!S.isAdmin)return toast('Ссылку включает админ — попросите Адиля нажать эту кнопку');tk=newToken()+newToken();
+    try{await doc('config/main').set({dgToken:tk},{merge:true});S.config.dgToken=tk}catch(e){return toast(errText(e))}}
+  dgSync(true);copyText(DG_BASE+tk,'Ссылка на расписание скопирована — вставьте в рабочий чат')};
 ACT.dgSet=async d=>{const o=S.orders.find(x=>x.id===d.id);if(!o)return;const h=+d.h;const D=dgDayKey();const date=h===24?addDays(D,1):D;const slot=dgLbl(h);
   if(dgBuild(D).cells[h].length>=dgCap()&&!confirm(`Окно ${slot} уже занято. Всё равно поставить?`))return;
   if(await upd(doc('orders/'+o.id),{deliveryDate:date,deliverySlot:slot,history:hist(o,`Доставка: ${fmtDay(date)} ${slot}`)}))toast(`№${o.num}: ${fmtDay(date)} ${slot}`)};

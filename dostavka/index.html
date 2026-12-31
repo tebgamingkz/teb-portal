@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Доставки по времени | TEB GAMING</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16151f">
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#16151f;--panel:#211f2d;--panel2:#2a2838;--line:#363447;--fg:#f4efe9;--mut:#a39db1;--ok:#7ddc9b;--warn:#f0b35a;--bad:#ff7a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+.w{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+header img{height:34px}
+.mut{color:var(--mut);font-size:13px}
+h1{font-size:24px;line-height:1.15;margin:4px 0 2px}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tabs button{flex:1;font:inherit;font-weight:700;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tabs button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.row{display:grid;grid-template-columns:96px 1fr;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:14px;padding:10px 12px;margin-top:8px}
+.row.part{border-left-color:var(--warn)}.row.full{border-left-color:var(--bad)}.row.past{opacity:.5}
+.t{font-weight:800;font-variant-numeric:tabular-nums}.t small{display:block;color:var(--mut);font-weight:600;margin-top:2px}
+.o{background:var(--panel2);border-radius:10px;padding:7px 9px;margin-bottom:5px}
+.o .mut{display:block}
+.free{font-weight:700;font-size:14px;color:var(--ok)}.full .free{color:var(--bad)}
+.pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-left:6px;background:rgba(125,220,155,.16);color:var(--ok)}
+h2{font-size:17px;margin:20px 0 4px}
+.empty{text-align:center;padding:50px 10px;color:var(--mut)}
+.empty b{display:block;color:var(--fg);font-size:18px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="w">
+  <header><img src="logo.png" alt="TEB GAMING" height="34"><span class="mut" id="upd"></span></header>
+  <div id="app"><div class="empty"><b>Загружаем расписание…</b>Секунду</div></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+var CFG={apiKey:"AIzaSyD1rXGA76gFrK8zQRlgJ-PFfG0XBAUM70I",authDomain:"teb-portal-66a41.firebaseapp.com",projectId:"teb-portal-66a41",appId:"1:519157942789:web:a823f5b94937e85e8a2a6c"};
+var DATA=null,DAY='today';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function almaty(off){var d=new Date(Date.now()+5*3600e3+(off||0)*864e5);return d.toISOString().slice(0,10)}
+function almatyHour(){return new Date(Date.now()+5*3600e3).getUTCHours()}
+function fmt(k){var p=k.split('-');return p[2]+'.'+p[1]}
+function ord(o){return '<div class="o"><b>№'+esc(o.n)+'</b>'+(o.s?' · '+esc(o.s):'')+(o.c?' · '+esc(o.c):'')+(o.st==='delivered'?'<span class="pill">доставлен</span>':'')+'<span class="mut">'+esc([o.p,o.a].filter(Boolean).join(' · ')||'адрес не указан')+(o.i?' · с подключением':'')+'</span></div>'}
+function render(){var el=document.getElementById('app');if(!DATA)return;
+  var k=almaty(DAY==='tomorrow'?1:0);var d=(DATA.days||{})[k];var cap=+DATA.cap||3;var nowH=almatyHour();
+  var tabs='<div class="tabs"><button data-d="today" aria-pressed="'+(DAY==='today')+'">Сегодня, '+fmt(almaty(0))+'</button><button data-d="tomorrow" aria-pressed="'+(DAY==='tomorrow')+'">Завтра, '+fmt(almaty(1))+'</button></div>';
+  var h='<h1>Доставки по времени</h1><div class="mut">Алматы · окна по 2 часа · мест в окне: '+cap+'</div>'+tabs;
+  if(!d){el.innerHTML=h+'<div class="empty"><b>На этот день данных пока нет</b>Расписание обновится, когда в портале появятся заказы.</div>';bind();return}
+  var used=0,total=0;
+  (DATA.slots||[]).forEach(function(sl){var a=(d.cells||{})[sl[0]]||[];var free=cap-a.length;used+=Math.min(cap,a.length);total+=cap;
+    var past=DAY==='today'&&sl[0]!==24&&sl[0]+2<=nowH;
+    h+='<div class="row '+(free<=0?'full':a.length?'part':'')+(past?' past':'')+'"><div class="t">'+esc(sl[1])+'<small>'+a.length+' из '+cap+'</small></div><div>'+a.map(ord).join('')+'<div class="free">'+(free>0?'свободно: '+free:free<0?'перебор на '+(-free):'занято')+'</div></div></div>'});
+  var L=d.loose||[];
+  h+='<h2>Без времени: '+L.length+'</h2>'+(L.length?L.map(ord).join(''):'<div class="mut">Все доставки расставлены.</div>');
+  h+='<p class="mut" style="margin-top:18px">Занято '+used+' из '+total+'. Время ставят менеджеры в портале, страница обновляется сама.</p>';
+  el.innerHTML=h;bind();
+  document.getElementById('upd').textContent=DATA.updatedAt?'обновлено '+new Date(DATA.updatedAt+5*3600e3).toISOString().slice(11,16):''}
+function bind(){[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){DAY=b.getAttribute('data-d');render()}})}
+function fail(t,d){document.getElementById('app').innerHTML='<div class="empty"><b>'+t+'</b>'+d+'</div>'}
+var t=(new URLSearchParams(location.search).get('t')||'').trim();
+if(!/^[a-z0-9]{6,40}$/.test(t))fail('Ссылка неполная','Попросите ссылку ещё раз в рабочем чате.');
+else{try{firebase.initializeApp(CFG);var db=firebase.firestore();
+  db.doc('track/'+t).onSnapshot(function(s){if(!s.exists||s.data().kind!=='dgrid')return fail('Расписание не найдено','Возможно, ссылка устарела.');DATA=s.data();render()},
+   function(){fail('Не получилось загрузить','Проверьте интернет и обновите страницу.')});
+  setInterval(render,60000);
+ }catch(e){fail('Не получилось загрузить','Обновите страницу.')}}
+</script>
+</body>
+</html>
