@@ -30,6 +30,10 @@ h1{font-size:24px;line-height:1.15;margin:4px 0 2px}
 .o dl{margin:0;padding:2px 11px 11px;display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:14.5px}
 .o dt{color:var(--mut)}.o dd{margin:0;font-weight:600;word-break:break-word}
 .o a{color:#8fc7ff}
+.act{display:flex;gap:8px;padding:0 11px 11px}
+.act button{flex:1;font:inherit;font-weight:800;border:0;border-radius:10px;padding:12px;background:var(--ok);color:#0d2416}
+.act button.undo{background:var(--panel);color:var(--mut);border:1px solid var(--line);font-weight:600}
+.o.done summary b{text-decoration:line-through;opacity:.7}
 .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
 .sum div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .sum b{display:block;font-size:20px}
@@ -58,14 +62,20 @@ function money(n){return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))
 function lbl(h){h=+h;return h===24?'00:00<br>02:00':(h<10?'0':'')+h+':00<br>'+(h+2===24?'00':h+2)+':00'}
 var OPEN={};
 function ord(o){var map=o.a?'https://2gis.kz/almaty/search/'+encodeURIComponent(o.a):'';
-  return '<details class="o" data-n="'+esc(o.n)+'"'+(OPEN[o.n]?' open':'')+'><summary><b>№'+esc(o.n)+'</b><span class="who">'+esc([o.s,o.c].filter(Boolean).join(' · ')||'время не указано')+'</span>'+(o.st==='delivered'?'<span class="pill">доставлен</span>':'')+'</summary><dl>'
+  var dn=(DATA.done||{})[o.n];
+  return '<details class="o'+(dn||o.st==='delivered'?' done':'')+'" data-n="'+esc(o.n)+'"'+(OPEN[o.n]?' open':'')+'><summary><b>№'+esc(o.n)+'</b><span class="who">'+esc([o.s,o.c].filter(Boolean).join(' · ')||'время не указано')+'</span>'+(o.st==='delivered'||dn?'<span class="pill">доставлен'+(dn?' '+hm(dn):'')+'</span>':'')+'</summary><dl>'
    +'<dt>Время</dt><dd>'+esc(o.s||'не указано')+'</dd>'
    +'<dt>Клиент</dt><dd>'+esc(o.c||'—')+'</dd>'
    +'<dt>Что везём</dt><dd>'+esc(o.p||'—')+(o.q>1?' × '+o.q:'')+(o.col?' · '+esc(o.col):'')+'</dd>'
    +'<dt>Адрес</dt><dd>'+(o.a?esc(o.a)+' · <a target="_blank" rel="noopener" href="'+map+'">на карте</a>':'не указан')+'</dd>'
    +'<dt>На месте</dt><dd>'+(o.i?'доставить и подключить':'только доставить')+'</dd>'
    +'<dt>Оплата</dt><dd>'+esc(o.pay||'—')+(o.due?' · взять '+money(o.due):'')+'</dd>'
-   +'<dt>Статус</dt><dd>'+esc(o.stT||o.st||'—')+'</dd></dl></details>'}
+   +'<dt>Статус</dt><dd>'+esc(o.stT||o.st||'—')+'</dd></dl>'
+   +(o.st==='delivered'?'':dn?'<div class="act"><button class="undo" data-undo="'+esc(o.n)+'">Отменить отметку «Доставлено»</button></div>':'<div class="act"><button data-done="'+esc(o.n)+'">✅ Доставлено</button></div>')+'</details>'}
+function hm(ts){return new Date(ts+5*3600e3).toISOString().slice(11,16)}
+function mark(n,on){if(!/^[\w-]{1,12}$/.test(n))return;if(on&&!confirm('Заказ №'+n+' доставлен клиенту?'))return;
+  var u={};u['done.'+n]=on?Date.now():firebase.firestore.FieldValue.delete();
+  DB.doc('track/'+TOKEN).update(u).catch(function(){alert('Не получилось сохранить отметку. Проверьте интернет или напишите менеджеру.')})}
 function render(){var el=document.getElementById('app');if(!DATA)return;
   var k=almaty(DAY==='tomorrow'?1:0);var d=(DATA.days||{})[k];var cap=+DATA.cap||3;var nowH=almatyHour();
   var tabs='<div class="tabs"><button data-d="today" aria-pressed="'+(DAY==='today')+'">Сегодня, '+fmt(almaty(0))+'</button><button data-d="tomorrow" aria-pressed="'+(DAY==='tomorrow')+'">Завтра, '+fmt(almaty(1))+'</button></div>';
@@ -81,11 +91,12 @@ function render(){var el=document.getElementById('app');if(!DATA)return;
   h+='<p class="mut" style="margin-top:18px">Время ставят менеджеры в портале, страница обновляется сама.</p>';
   el.innerHTML=h;bind();
   document.getElementById('upd').textContent=DATA.updatedAt?'обновлено '+new Date(DATA.updatedAt+5*3600e3).toISOString().slice(11,16):''}
-function bind(){[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){DAY=b.getAttribute('data-d');render()}});[].forEach.call(document.querySelectorAll('details.o'),function(x){x.ontoggle=function(){OPEN[x.getAttribute('data-n')]=x.open}})}
+function bind(){[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){DAY=b.getAttribute('data-d');render()}});[].forEach.call(document.querySelectorAll('details.o'),function(x){x.ontoggle=function(){OPEN[x.getAttribute('data-n')]=x.open}});[].forEach.call(document.querySelectorAll('[data-done]'),function(b){b.onclick=function(){mark(b.getAttribute('data-done'),true)}});[].forEach.call(document.querySelectorAll('[data-undo]'),function(b){b.onclick=function(){mark(b.getAttribute('data-undo'),false)}})}
 function fail(t,d){document.getElementById('app').innerHTML='<div class="empty"><b>'+t+'</b>'+d+'</div>'}
 var t=(new URLSearchParams(location.search).get('t')||'').trim();
 if(!/^[a-z0-9]{6,40}$/.test(t))fail('Ссылка неполная','Попросите ссылку ещё раз в рабочем чате.');
-else{try{firebase.initializeApp(CFG);var db=firebase.firestore();
+var DB=null,TOKEN=t;
+if(/^[a-z0-9]{6,40}$/.test(t)){try{firebase.initializeApp(CFG);var db=DB=firebase.firestore();
   db.doc('track/'+t).onSnapshot(function(s){if(!s.exists||s.data().kind!=='dgrid')return fail('Расписание не найдено','Возможно, ссылка устарела.');DATA=s.data();render()},
    function(){fail('Не получилось загрузить','Проверьте интернет и обновите страницу.')});
   setInterval(render,60000);

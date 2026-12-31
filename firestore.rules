@@ -36,7 +36,10 @@ service cloud.firestore {
     match /chat/{id}      { allow read, write: if staff(); }
     match /mchat/{id}     { allow read, write: if staff(); }
     // Отслеживание заказа клиентом: читать один документ по секретной ссылке может любой, список — никто
-    match /track/{id}     { allow get: if true; allow list: if false; allow write: if staff(); }
+    match /track/{id}     { allow get: if true; allow list: if false; allow write: if staff();
+      // Расписание доставок по секретной ссылке: без входа можно менять только отметки «Доставлено» (поле done)
+      allow update: if resource.data.kind == 'dgrid'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']); }
     match /incidents/{id} { allow read, write: if staff();
       match /msgs/{m}     { allow read, write: if staff(); } }
   }

@@ -3298,8 +3298,8 @@ function dgBuild(D){const cells={};DG_ST.forEach(h=>cells[h]=[]);const loose=[];
     else if(o.deliveryDate===D&&h===null)loose.push(o);
     else if(isToday&&!o.deliveryDate&&!['delivered','shipped'].includes(o.stage)&&saleDay(o)>=addDays(D,-3))loose.push(o)}
   return{cells,loose}}
-const dgRow=o=>`<button class="dgo" data-act="openOrder" data-id="${esc(o.id)}"><b>№${esc(o.num||'—')}</b> · ${esc(o.deliverySlot||'')} · ${esc(o.client||'—')}${o.stage==='delivered'?' <span class="pill good">доставлен</span>':o.stage==='packed'?' <span class="pill warn">упакован</span>':''}<div class="muted">${esc([o.product,o.address].filter(Boolean).join(' · ')||'адрес не указан')}</div></button>`;
-VIEW.dgrid=()=>{const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(D);const can=['admin','manager'].includes(role());
+const dgRow=o=>`<button class="dgo" data-act="openOrder" data-id="${esc(o.id)}"><b>№${esc(o.num||'—')}</b> · ${esc(o.deliverySlot||'')} · ${esc(o.client||'—')}${o.stage==='delivered'?' <span class="pill good">доставлен</span>':o.stage==='packed'?' <span class="pill warn">упакован</span>':''}${dgMark(o)}<div class="muted">${esc([o.product,o.address].filter(Boolean).join(' · ')||'адрес не указан')}</div></button>`;
+VIEW.dgrid=()=>{dgWatch();const D=dgDayKey();const cap=dgCap();const{cells,loose}=dgBuild(D);const can=['admin','manager'].includes(role());
   const nowH=new Date().getHours();const isToday=D===todayKey();
   const cnt=k=>{const x=dgBuild(k);return DG_ST.reduce((a,h)=>a+x.cells[h].length,0)+x.loose.length};
   const used=DG_ST.reduce((a,h)=>a+Math.min(cap,cells[h].length),0);const total=DG_ST.length*cap;
@@ -3320,8 +3320,17 @@ const dgPub=o=>({n:String(o.num||''),s:o.deliverySlot||'',c:String(o.client||'')
 function dgSync(force){const tk=S.config.dgToken;if(!tk||!S.loaded.has('orders'))return;const t=todayKey();const days={};
   for(const D of [t,addDays(t,1)]){const x=dgBuild(D);const cells={};DG_ST.forEach(h=>cells['h'+h]=x.cells[h].map(dgPub));days[D]={cells,loose:x.loose.map(dgPub)}}
   const body={kind:'dgrid',v:2,cap:dgCap(),slots:DG_ST.map(h=>({h,l:dgLbl(h)})),days};const g=JSON.stringify(body);if(!force&&g===_dgSig)return;_dgSig=g;
-  doc('track/'+tk).set({...body,updatedAt:Date.now()}).catch(e=>{_dgSig='';console.warn('dgrid sync',e);if(force)toast('Расписание по ссылке не обновилось: '+errText(e))})}
+  dgWatch();doc('track/'+tk).set({...body,updatedAt:Date.now()},{mergeFields:['kind','v','cap','slots','days','updatedAt']}).catch(e=>{_dgSig='';console.warn('dgrid sync',e);if(force)toast('Расписание по ссылке не обновилось: '+errText(e))})}
 function dgSyncSoon(){clearTimeout(_dgT);_dgT=setTimeout(()=>dgSync(),1500)}
+/* отметки «Доставлено» со страницы по ссылке: track/<секрет>.done = {№: время} */
+let _dgW=null;const _dgAp={};S.dgDone={};
+function dgWatch(){const tk=S.config.dgToken;if(!tk||_dgW===tk)return;_dgW=tk;
+  doc('track/'+tk).onSnapshot(x=>{S.dgDone=(x.exists&&x.data().done)||{};dgApply();schedulePaint()},()=>{})}
+async function dgApply(){if(!['admin','manager'].includes(role()))return;const now=Date.now();
+  for(const [n,ts] of Object.entries(S.dgDone||{})){if(!ts||now-ts>36*3600e3||_dgAp[n])continue;
+    const o=S.orders.find(x=>String(x.num)===String(n)&&dgOk(x));if(!o||['delivered','cancelled'].includes(o.stage)||needKaspiCode(o))continue;
+    _dgAp[n]=1;await upd(doc('orders/'+o.id),{stage:'delivered',stageAt:ts,history:hist(o,'Доставлен — отметили по ссылке расписания')})}}
+const dgMark=o=>{const ts=(S.dgDone||{})[String(o.num)];if(!ts||o.stage==='delivered')return'';return ` <span class="pill ${needKaspiCode(o)?'bad':'good'}">✅ по ссылке${needKaspiCode(o)?' · нужен код Kaspi':''}</span>`};
 ACT.dgLink=async()=>{let tk=S.config.dgToken;
   if(!tk){if(!S.isAdmin)return toast('Ссылку включает админ — попросите Адиля нажать эту кнопку');tk=newToken()+newToken();
     try{await doc('config/main').set({dgToken:tk},{merge:true});S.config.dgToken=tk}catch(e){return toast(errText(e))}}
