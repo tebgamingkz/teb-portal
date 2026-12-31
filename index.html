@@ -3291,7 +3291,7 @@ const DG_ST=[10,12,14,16,18,20,22,24];
 const dgCap=()=>{if(+S.config.dgCap)return +S.config.dgCap;try{return +localStorage.getItem('teb.dg.cap')||3}catch(e){return 3}};
 const dgLbl=h=>h===24?'00:00–02:00':h===22?'22:00–00:00':`${pad(h)}:00–${pad(h+2)}:00`;
 const dgHour=o=>{const m=/(\d{1,2})(?:\s*[:.]\s*\d{2})?/.exec(String(o.deliverySlot||''));if(!m)return null;const h=+m[1];return h>=0&&h<24?h:null};
-const dgOk=o=>ALM_RE.test(o.city||'')&&o.delivery!=='pickup'&&o.stage!=='cancelled'&&!['zammler','indrive'].includes(o.dtype||'');
+const dgOk=o=>ALM_RE.test(o.city||'')&&o.delivery!=='pickup'&&!['cancelled','delivered'].includes(o.stage)&&!['zammler','indrive'].includes(o.dtype||'');
 const dgDayKey=()=>DG.day==='tomorrow'?addDays(todayKey(),1):todayKey();
 function dgBuild(D){const cells={};DG_ST.forEach(h=>cells[h]=[]);const loose=[];const nx=addDays(D,1);const isToday=D===todayKey();
   for(const o of S.orders){if(!dgOk(o))continue;const h=dgHour(o);
