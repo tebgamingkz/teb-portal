@@ -19,11 +19,20 @@ h1{font-size:24px;line-height:1.15;margin:4px 0 2px}
 .tabs{display:flex;gap:8px;margin:12px 0}
 .tabs button{flex:1;font:inherit;font-weight:700;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
 .tabs button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.row{display:grid;grid-template-columns:96px 1fr;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:14px;padding:10px 12px;margin-top:8px}
+.row{display:grid;grid-template-columns:78px 1fr;gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:14px;padding:10px 12px;margin-top:8px}
 .row.part{border-left-color:var(--warn)}.row.full{border-left-color:var(--bad)}.row.past{opacity:.5}
-.t{font-weight:800;font-variant-numeric:tabular-nums}.t small{display:block;color:var(--mut);font-weight:600;margin-top:2px}
-.o{background:var(--panel2);border-radius:10px;padding:7px 9px;margin-bottom:5px}
-.o .mut{display:block}
+.t{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;line-height:1.25}.t small{display:block;color:var(--mut);font-weight:600;font-size:13px;margin-top:3px}
+.o{background:var(--panel2);border-radius:10px;margin-bottom:6px}
+.o summary{list-style:none;cursor:pointer;padding:9px 11px;display:flex;gap:8px;align-items:center}
+.o summary::-webkit-details-marker{display:none}
+.o summary b{font-size:16px}.o summary .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o summary::after{content:"▾";color:var(--mut)}.o[open] summary::after{content:"▴"}
+.o dl{margin:0;padding:2px 11px 11px;display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:14.5px}
+.o dt{color:var(--mut)}.o dd{margin:0;font-weight:600;word-break:break-word}
+.o a{color:#8fc7ff}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
+.sum div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.sum b{display:block;font-size:20px}
 .free{font-weight:700;font-size:14px;color:var(--ok)}.full .free{color:var(--bad)}
 .pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;margin-left:6px;background:rgba(125,220,155,.16);color:var(--ok)}
 h2{font-size:17px;margin:20px 0 4px}
@@ -45,22 +54,34 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function almaty(off){var d=new Date(Date.now()+5*3600e3+(off||0)*864e5);return d.toISOString().slice(0,10)}
 function almatyHour(){return new Date(Date.now()+5*3600e3).getUTCHours()}
 function fmt(k){var p=k.split('-');return p[2]+'.'+p[1]}
-function ord(o){return '<div class="o"><b>№'+esc(o.n)+'</b>'+(o.s?' · '+esc(o.s):'')+(o.c?' · '+esc(o.c):'')+(o.st==='delivered'?'<span class="pill">доставлен</span>':'')+'<span class="mut">'+esc([o.p,o.a].filter(Boolean).join(' · ')||'адрес не указан')+(o.i?' · с подключением':'')+'</span></div>'}
+function money(n){return String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₸'}
+function lbl(h){h=+h;return h===24?'00:00<br>02:00':(h<10?'0':'')+h+':00<br>'+(h+2===24?'00':h+2)+':00'}
+var OPEN={};
+function ord(o){var map=o.a?'https://2gis.kz/almaty/search/'+encodeURIComponent(o.a):'';
+  return '<details class="o" data-n="'+esc(o.n)+'"'+(OPEN[o.n]?' open':'')+'><summary><b>№'+esc(o.n)+'</b><span class="who">'+esc([o.s,o.c].filter(Boolean).join(' · ')||'время не указано')+'</span>'+(o.st==='delivered'?'<span class="pill">доставлен</span>':'')+'</summary><dl>'
+   +'<dt>Время</dt><dd>'+esc(o.s||'не указано')+'</dd>'
+   +'<dt>Клиент</dt><dd>'+esc(o.c||'—')+'</dd>'
+   +'<dt>Что везём</dt><dd>'+esc(o.p||'—')+(o.q>1?' × '+o.q:'')+(o.col?' · '+esc(o.col):'')+'</dd>'
+   +'<dt>Адрес</dt><dd>'+(o.a?esc(o.a)+' · <a target="_blank" rel="noopener" href="'+map+'">на карте</a>':'не указан')+'</dd>'
+   +'<dt>На месте</dt><dd>'+(o.i?'доставить и подключить':'только доставить')+'</dd>'
+   +'<dt>Оплата</dt><dd>'+esc(o.pay||'—')+(o.due?' · взять '+money(o.due):'')+'</dd>'
+   +'<dt>Статус</dt><dd>'+esc(o.stT||o.st||'—')+'</dd></dl></details>'}
 function render(){var el=document.getElementById('app');if(!DATA)return;
   var k=almaty(DAY==='tomorrow'?1:0);var d=(DATA.days||{})[k];var cap=+DATA.cap||3;var nowH=almatyHour();
   var tabs='<div class="tabs"><button data-d="today" aria-pressed="'+(DAY==='today')+'">Сегодня, '+fmt(almaty(0))+'</button><button data-d="tomorrow" aria-pressed="'+(DAY==='tomorrow')+'">Завтра, '+fmt(almaty(1))+'</button></div>';
-  var h='<h1>Доставки по времени</h1><div class="mut">Алматы · окна по 2 часа · мест в окне: '+cap+'</div>'+tabs;
+  var h='<h1>Доставки по времени</h1><div class="mut">Алматы · окна по 2 часа · курьеров: '+cap+' · нажмите на заказ, чтобы увидеть детали</div>'+tabs;
   if(!d){el.innerHTML=h+'<div class="empty"><b>На этот день данных пока нет</b>Расписание обновится, когда в портале появятся заказы.</div>';bind();return}
-  var used=0,total=0;
-  (DATA.slots||[]).forEach(function(sl){var a=(d.cells||{})[sl[0]]||[];var free=cap-a.length;used+=Math.min(cap,a.length);total+=cap;
-    var past=DAY==='today'&&sl[0]!==24&&sl[0]+2<=nowH;
-    h+='<div class="row '+(free<=0?'full':a.length?'part':'')+(past?' past':'')+'"><div class="t">'+esc(sl[1])+'<small>'+a.length+' из '+cap+'</small></div><div>'+a.map(ord).join('')+'<div class="free">'+(free>0?'свободно: '+free:free<0?'перебор на '+(-free):'занято')+'</div></div></div>'});
-  var L=d.loose||[];
+  var slots=(DATA.slots||[]).map(function(x){return typeof x==='object'&&x?x.h:x});if(!slots.length)slots=[10,12,14,16,18,20,22,24];
+  var used=0,total=0,cnt=0,rows='';var L=d.loose||[];
+  slots.forEach(function(hh){var a=(d.cells||{})['h'+hh]||(d.cells||{})[hh]||[];var free=cap-a.length;used+=Math.min(cap,a.length);total+=cap;cnt+=a.length;
+    var past=DAY==='today'&&hh!==24&&hh+2<=nowH;var cur=DAY==='today'&&hh!==24&&nowH>=hh&&nowH<hh+2;
+    rows+='<div class="row '+(free<=0?'full':a.length?'part':'')+(past?' past':'')+'"><div class="t">'+lbl(hh)+'<small>'+a.length+' из '+cap+(cur?'<br>сейчас':'')+'</small></div><div>'+a.map(ord).join('')+'<div class="free">'+(free>0?'свободно: '+free:free<0?'перебор на '+(-free):'занято')+'</div></div></div>'});
+  h+='<div class="sum"><div><b>'+cnt+'</b><span class="mut">со временем</span></div><div><b>'+(total-used)+'</b><span class="mut">свободных мест</span></div><div><b>'+L.length+'</b><span class="mut">без времени</span></div></div>'+rows;
   h+='<h2>Без времени: '+L.length+'</h2>'+(L.length?L.map(ord).join(''):'<div class="mut">Все доставки расставлены.</div>');
-  h+='<p class="mut" style="margin-top:18px">Занято '+used+' из '+total+'. Время ставят менеджеры в портале, страница обновляется сама.</p>';
+  h+='<p class="mut" style="margin-top:18px">Время ставят менеджеры в портале, страница обновляется сама.</p>';
   el.innerHTML=h;bind();
   document.getElementById('upd').textContent=DATA.updatedAt?'обновлено '+new Date(DATA.updatedAt+5*3600e3).toISOString().slice(11,16):''}
-function bind(){[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){DAY=b.getAttribute('data-d');render()}})}
+function bind(){[].forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){DAY=b.getAttribute('data-d');render()}});[].forEach.call(document.querySelectorAll('details.o'),function(x){x.ontoggle=function(){OPEN[x.getAttribute('data-n')]=x.open}})}
 function fail(t,d){document.getElementById('app').innerHTML='<div class="empty"><b>'+t+'</b>'+d+'</div>'}
 var t=(new URLSearchParams(location.search).get('t')||'').trim();
 if(!/^[a-z0-9]{6,40}$/.test(t))fail('Ссылка неполная','Попросите ссылку ещё раз в рабочем чате.');
